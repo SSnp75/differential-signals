@@ -160,8 +160,8 @@
         <text x="390" y="154" font-size="13" text-anchor="middle" fill="#0b5cad">Data packet sent: count − 1</text>
 
         <path d="M548,250 H232" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr-r)"/>
-        <text x="390" y="240" font-size="13" text-anchor="middle" fill="#b45309">Link command returns credits: count + k</text>
-        <text x="390" y="272" font-size="13" text-anchor="middle" fill="#5b6676">Command name, k, and timing: verify against spec</text>
+        <text x="390" y="240" font-size="13" text-anchor="middle" fill="#b45309">Link command returns credits to the count</text>
+        <text x="390" y="272" font-size="13" text-anchor="middle" fill="#5b6676">Command name, return amount, and timing: verify against spec</text>
       </svg>
       <figcaption>Credit-based flow control. The sender spends one credit per packet. The receiver frees a buffer slot when its consumer drains it, and a link command returns the credit. Credit split, return count, and command timing are verify against spec.</figcaption>
     </figure>
@@ -191,7 +191,7 @@
       <tbody>
         <tr><td>Header credits per link direction</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, link layer chapter, flow control</td></tr>
         <tr><td>Data buffer credits per link direction</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, link layer chapter, flow control</td></tr>
-        <tr><td>Credits used per packet</td><td>1 per packet of each type (verify)</td><td>USB 3.2 Rev 1.1, link layer chapter (verify against spec)</td></tr>
+        <tr><td>Credits spent per packet, by buffer type</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, link layer chapter, flow control</td></tr>
         <tr><td>Link command names</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, link layer chapter</td></tr>
         <tr><td>Retry or error threshold before Recovery</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, link layer and LTSSM chapters</td></tr>
         <tr><td>Scrambler reset point</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, encoding and scrambling chapter</td></tr>

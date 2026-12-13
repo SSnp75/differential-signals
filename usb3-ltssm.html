@@ -82,7 +82,7 @@
       <li><strong>Scope:</strong> The LTSSM runs on each SuperSpeed link. It decides when the transmitter sends LFPS, training sets, or data, and when it changes speed or equalization.</li>
       <li><strong>Training path:</strong> A link moves from detection to polling, then to training, then to U0 where data flows.</li>
       <li><strong>Power states inside the same machine:</strong> U0, U1, U2, and U3 are link power states. They describe whether the link is operating or saving power. They do not say which training step failed. Read the U-state in a trace as a power condition and the training states as a health condition.</li>
-      <li><strong>Recovery path:</strong> Errors and rate changes move the link to Recovery, which retrains it, then back to U0 or into a fallback state.</li>
+      <li><strong>Recovery path:</strong> Errors and rate changes move the link to Recovery, which retrains it, then back to U0 or into a fallback state. Low-power exits from U1 and U2 also pass through Recovery.</li>
       <li><strong>Test path:</strong> Loopback and Compliance are test paths. They are not part of normal operation.</li>
     </ul>
 
@@ -150,40 +150,43 @@
         <line x1="518" y1="190" x2="422" y2="190" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
         <text x="470" y="184" font-size="14" text-anchor="middle" fill="#0f1b2d">8</text>
 
-        <line x1="422" y1="216" x2="518" y2="216" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
-        <text x="470" y="236" font-size="14" text-anchor="middle" fill="#0f1b2d">9</text>
+        <line x1="400" y1="226" x2="540" y2="330" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="424" y="262" font-size="14" text-anchor="end" fill="#0f1b2d">9</text>
 
         <line x1="670" y1="190" x2="768" y2="190" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
         <text x="720" y="184" font-size="14" text-anchor="middle" fill="#0f1b2d">10</text>
 
-        <line x1="768" y1="216" x2="670" y2="216" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
-        <text x="720" y="236" font-size="14" text-anchor="middle" fill="#0f1b2d">11</text>
-
-        <line x1="422" y1="226" x2="518" y2="330" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-amber)"/>
-        <text x="452" y="272" font-size="14" text-anchor="end" fill="#b45309">12</text>
-
-        <line x1="770" y1="226" x2="672" y2="330" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-amber)"/>
-        <text x="728" y="270" font-size="14" text-anchor="start" fill="#b45309">13</text>
+        <line x1="800" y1="226" x2="650" y2="330" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="748" y="272" font-size="14" text-anchor="start" fill="#0f1b2d">11</text>
 
         <line x1="845" y1="228" x2="845" y2="328" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
-        <text x="855" y="282" font-size="14" text-anchor="start" fill="#0f1b2d">14</text>
+        <text x="855" y="282" font-size="14" text-anchor="start" fill="#0f1b2d">12</text>
 
         <line x1="768" y1="353" x2="672" y2="353" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
-        <text x="720" y="346" font-size="14" text-anchor="middle" fill="#0f1b2d">15</text>
+        <text x="720" y="346" font-size="14" text-anchor="middle" fill="#0f1b2d">13</text>
 
         <line x1="518" y1="353" x2="422" y2="353" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
-        <text x="470" y="346" font-size="14" text-anchor="middle" fill="#0f1b2d">16</text>
+        <text x="470" y="346" font-size="14" text-anchor="middle" fill="#0f1b2d">14</text>
 
         <path d="M580,376 V402 H95 V378" fill="none" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
-        <text x="330" y="416" font-size="14" text-anchor="middle" fill="#0f1b2d">17</text>
+        <text x="330" y="416" font-size="14" text-anchor="middle" fill="#0f1b2d">15</text>
 
         <line x1="518" y1="345" x2="170" y2="226" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-amber)"/>
-        <text x="330" y="298" font-size="14" text-anchor="middle" fill="#b45309">18</text>
+        <text x="330" y="298" font-size="14" text-anchor="middle" fill="#b45309">16</text>
 
         <line x1="150" y1="180" x2="268" y2="78" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-amber)"/>
-        <text x="200" y="122" font-size="14" text-anchor="end" fill="#b45309">19</text>
+        <text x="200" y="122" font-size="14" text-anchor="end" fill="#b45309">17</text>
+
+        <path d="M170,350 H215 V96 H290 V78" fill="none" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="208" y="318" font-size="14" text-anchor="end" fill="#0f1b2d">18</text>
+
+        <path d="M270,368 H240 V110 H310 V78" fill="none" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="318" y="126" font-size="14" text-anchor="start" fill="#0f1b2d">19</text>
+
+        <path d="M845,30 V12 H345 V28" fill="none" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="700" y="26" font-size="14" text-anchor="middle" fill="#0f1b2d">20</text>
       </svg>
-      <figcaption>Full LTSSM state diagram. Blue solid arrows are normal transitions. Amber dashed arrows are error or timeout transitions (3, 6, 12, 13, 18, 19). Grey dashed is the compliance entry (5). The transitions for Hot Reset, Loopback, and Compliance exits (rows 20 to 22 in the table) are not drawn. All transitions and states are verify against spec.</figcaption>
+      <figcaption>Full LTSSM state diagram. Blue solid arrows are normal transitions and the exits from Hot Reset, Loopback, and Compliance (18, 19, 20). Amber dashed arrows are error or timeout transitions (3, 6, 16, 17). Grey dashed is the compliance entry (5). Arrows 9 and 11 are the LFPS exits from U1 and U2, and they end in Recovery. Every state and transition is verify against spec.</figcaption>
     </figure>
 
     <h2 id="states">3. State reference</h2>
@@ -202,14 +205,14 @@
         <tr><td>U1</td><td>Low-power state with fast exit.</td><td>Entry and exit timing: see the power page, verify against spec</td></tr>
         <tr><td>U2</td><td>Deeper low-power state.</td><td>Entry and exit timing: see the power page, verify against spec</td></tr>
         <tr><td>U3</td><td>Suspend state.</td><td>Resume path: verify against spec</td></tr>
-        <tr><td>Recovery</td><td>Retrains the link after an error or rate change.</td><td>Recovery timeout and error count: verify against spec</td></tr>
+        <tr><td>Recovery</td><td>Retrains the link after an error, rate change, or low-power exit.</td><td>Recovery timeout and error count: verify against spec</td></tr>
         <tr><td>Hot Reset</td><td>Link reset driven from training sets.</td><td>Reset duration: verify against spec</td></tr>
         <tr><td>Loopback</td><td>Test path that returns received symbols.</td><td>Exit condition: verify against spec</td></tr>
       </tbody>
     </table>
 
     <h2 id="transitions">4. Transition table and error transitions</h2>
-    <p>Rows 1 to 19 are drawn in Figure 1. Rows 20 to 22 are exits that the figure omits. Every row is verify against spec. Rows marked error or timeout are the ones a capture shows when a link fails.</p>
+    <p>All 20 rows are drawn in Figure 1, and the row number is the arrow label. Rows marked error or timeout are the ones a capture shows when a link fails. Every row is verify against spec.</p>
     <table>
       <thead>
         <tr><th>No.</th><th>From</th><th>To</th><th>Trigger (as understood, verify against spec)</th><th>Kind</th></tr>
@@ -223,20 +226,18 @@
         <tr><td>6</td><td>U0</td><td>Recovery</td><td>Error or retrain request</td><td>Error</td></tr>
         <tr><td>7</td><td>Recovery</td><td>U0</td><td>Recovery completes</td><td>Normal</td></tr>
         <tr><td>8</td><td>U0</td><td>U1</td><td>Link power entry</td><td>Normal</td></tr>
-        <tr><td>9</td><td>U1</td><td>U0</td><td>Exit by LFPS</td><td>Normal</td></tr>
+        <tr><td>9</td><td>U1</td><td>Recovery</td><td>Exit by LFPS. The exit runs through Recovery, not directly to U0.</td><td>Normal</td></tr>
         <tr><td>10</td><td>U0</td><td>U2</td><td>Link power entry</td><td>Normal</td></tr>
-        <tr><td>11</td><td>U2</td><td>U0</td><td>Exit by LFPS</td><td>Normal</td></tr>
-        <tr><td>12</td><td>U1</td><td>Recovery</td><td>Error while in U1</td><td>Error</td></tr>
-        <tr><td>13</td><td>U2</td><td>Recovery</td><td>Error while in U2</td><td>Error</td></tr>
-        <tr><td>14</td><td>U2</td><td>U3</td><td>Suspend request</td><td>Normal</td></tr>
-        <tr><td>15</td><td>U3</td><td>Recovery</td><td>Resume by LFPS</td><td>Normal</td></tr>
-        <tr><td>16</td><td>Recovery</td><td>Loopback</td><td>Loopback requested in a training set</td><td>Test path</td></tr>
-        <tr><td>17</td><td>Recovery</td><td>Hot Reset</td><td>Hot reset requested in a training set</td><td>Reset</td></tr>
-        <tr><td>18</td><td>Recovery</td><td>SS.Inactive</td><td>Recovery timeout or repeated failure</td><td>Error or timeout</td></tr>
-        <tr><td>19</td><td>SS.Inactive</td><td>Rx.Detect</td><td>Inactive timer expires</td><td>Error or timeout</td></tr>
-        <tr><td>20</td><td>Hot Reset</td><td>Rx.Detect</td><td>Reset completes (not drawn)</td><td>Reset</td></tr>
-        <tr><td>21</td><td>Loopback</td><td>Rx.Detect</td><td>Loopback exit (not drawn)</td><td>Test path</td></tr>
-        <tr><td>22</td><td>Compliance</td><td>Rx.Detect</td><td>Warm reset exit (not drawn)</td><td>Test path</td></tr>
+        <tr><td>11</td><td>U2</td><td>Recovery</td><td>Exit by LFPS. The exit runs through Recovery, not directly to U0.</td><td>Normal</td></tr>
+        <tr><td>12</td><td>U2</td><td>U3</td><td>Suspend request</td><td>Normal</td></tr>
+        <tr><td>13</td><td>U3</td><td>Recovery</td><td>Resume by LFPS</td><td>Normal</td></tr>
+        <tr><td>14</td><td>Recovery</td><td>Loopback</td><td>Loopback requested in a training set</td><td>Test path</td></tr>
+        <tr><td>15</td><td>Recovery</td><td>Hot Reset</td><td>Hot reset requested in a training set</td><td>Reset</td></tr>
+        <tr><td>16</td><td>Recovery</td><td>SS.Inactive</td><td>Recovery timeout or repeated failure</td><td>Error or timeout</td></tr>
+        <tr><td>17</td><td>SS.Inactive</td><td>Rx.Detect</td><td>Inactive timer expires</td><td>Error or timeout</td></tr>
+        <tr><td>18</td><td>Hot Reset</td><td>Rx.Detect</td><td>Reset completes</td><td>Reset</td></tr>
+        <tr><td>19</td><td>Loopback</td><td>Rx.Detect</td><td>Loopback exit</td><td>Test path</td></tr>
+        <tr><td>20</td><td>Compliance</td><td>Rx.Detect</td><td>Warm reset exit</td><td>Test path</td></tr>
       </tbody>
     </table>
     <p>Two notes for reading the table. U3 is also entered from U0 in some flows (verify against spec), and that entry is not drawn. Retry and error counts before a fallback are verify against spec.</p>
@@ -256,7 +257,7 @@
     <ul>
       <li><strong>Loopback:</strong> Entered from Recovery when a training set requests it (verify against spec). The port returns the symbols it receives. It is used for test and characterization.</li>
       <li><strong>Compliance:</strong> Entered from Polling on the compliance branch (verify against spec). The port sends the compliance pattern for test equipment. A live product should not reach this state.</li>
-      <li><strong>Exit:</strong> Loopback and Compliance exits are verify against spec, and rows 21 and 22 of the table list them.</li>
+      <li><strong>Exit:</strong> Loopback and Compliance exits are verify against spec, and rows 19 and 20 of the table list them.</li>
     </ul>
     <div class="callout">
       <strong>Note</strong>

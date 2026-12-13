@@ -56,7 +56,7 @@
   <div class="wrap">
 
     <h1>LFPS Signaling</h1>
-    <p>LFPS (low-frequency periodic signaling) is the signal a SuperSpeed transmitter sends before any data framing exists. It runs on the SuperSpeed TX pair at a frequency far below the data rate, so the partner can see it while its clock recovery is not yet locked. The LTSSM uses LFPS for polling, ping, U1 and U2 exit, and receiver detection. The rules are in the USB 3.2 Specification, Revision 1.1 (June 2022). Values not checked against that document are marked verify against spec.</p>
+    <p>LFPS (low-frequency periodic signaling) is the signal a SuperSpeed transmitter sends before any data framing exists. It runs on the SuperSpeed TX pair at a frequency far below the data rate, so the partner can see it while its clock recovery is not yet locked. The LTSSM uses LFPS for polling, ping, and U1 and U2 exit. The rules are in the USB 3.2 Specification, Revision 1.1 (June 2022). Values not checked against that document are marked verify against spec.</p>
 
     <nav class="page-nav" aria-label="Page navigation">
       <p><a href="usb3-encoding.html">&larr; Previous: Encoding and Symbol Framing</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-ordered-sets.html">Next: Ordered Sets and Training &rarr;</a></p>
@@ -95,6 +95,10 @@
       <li><strong>tRepeat:</strong> Time from the start of one burst to the start of the next (verify against spec).</li>
       <li><strong>Amplitude and common mode:</strong> Differential swing and the common-mode level during bursts and idle (verify against spec).</li>
     </ul>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      LFPS is not data. A decoder set up for 8b/10b or 128b/132b symbols reports random symbols on an LFPS burst. Classify the capture by timing and LTSSM state before you decode anything.
+    </div>
     <figure class="figure">
       <svg viewBox="0 0 760 260" role="img" aria-labelledby="figcap1">
         <title id="figcap1">LFPS burst timing with two bursts, repeat interval, and idle gap</title>
@@ -123,7 +127,7 @@
       <li><strong>Entry:</strong> From Rx.Detect, after the receiver is found on the pair (see the LTSSM page).</li>
       <li><strong>Handshake:</strong> A side that sees the partner's Polling LFPS bursts responds with its own bursts. The exit needs a defined count of consecutive bursts seen (verify against spec).</li>
       <li><strong>Exit:</strong> The state moves on to the training-set exchange described on the ordered-sets page.</li>
-      <li><strong>Timeout:</strong> If the partner's bursts are not seen before a timeout, the port falls back to detection or to the inactive state (timeout and destination: verify against spec).</li>
+      <li><strong>Timeout:</strong> If the partner's bursts are not seen before a timeout, the port falls back to Rx.Detect (timeout and destination: verify against spec).</li>
       <li><strong>Compliance branch:</strong> Polling has a separate branch for compliance testing. It is not a normal path (verify against spec).</li>
     </ul>
 
@@ -146,7 +150,7 @@
     </ul>
 
     <h2 id="receiver-detect">6. Receiver detection</h2>
-    <p>Receiver detection runs in the Rx.Detect state. The port asks whether a receiver is connected to a pair before it starts polling. The transmitter drives a defined pulse or step onto the pair and measures how the pair settles. A receiver termination changes that response, so the measured time constant differs from the open case.</p>
+    <p>Receiver detection runs in the Rx.Detect state. It is a pulse-based termination test, separate from LFPS bursts (mechanism: verify against spec). The port asks whether a receiver is connected to a pair before it starts polling. The transmitter drives a defined pulse or step onto the pair and measures how the pair settles. A receiver termination changes that response, so the measured time constant differs from the open case.</p>
     <ul>
       <li><strong>Per pair:</strong> Detection is done on the pair, so a missing partner keeps the port in Rx.Detect and the port retries (retry interval: verify against spec).</li>
       <li><strong>Pulse and threshold:</strong> The pulse shape, the measurement window, and the decision threshold are defined in the specification (verify against spec).</li>

@@ -79,7 +79,7 @@
 
     <h2 id="format">1. Ordered set format</h2>
     <ul>
-      <li><strong>Leading comma:</strong> Every ordered set starts with a comma symbol (COM). The receiver uses it to find symbol boundaries. The COM code is covered on the encoding page (verify against spec for the code and its use in each framing).</li>
+      <li><strong>Leading comma:</strong> On 8b/10b framing, every ordered set starts with a comma symbol (COM). The receiver uses it to find symbol boundaries. The COM code is covered on the encoding page (verify against spec for the code and its use in each framing).</li>
       <li><strong>Fixed positions:</strong> Fields follow COM at fixed symbol positions. Decoding a field needs the position table from the specification. Do not decode from memory.</li>
       <li><strong>No scrambling:</strong> Ordered sets are not passed through the data scrambler (verify against spec).</li>
       <li><strong>Framing differs by generation:</strong> The 8b/10b and 128b/132b framings do not carry the same ordered-set layout. Confirm which framing a given state uses (verify against spec).</li>
@@ -105,9 +105,13 @@
       <li><strong>Mismatch:</strong> A TS2 whose fields do not match the configuration sends the port back to an earlier training step (return state: verify against spec).</li>
       <li><strong>Reading a capture:</strong> A trace that shows TS1 sets but no TS2 means training stopped before the confirmation step. Check the TS1 fields for the cause.</li>
     </ul>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      Count TS1 and TS2 separately for each training state. A capture with only TS1 sets shows training stopped before the confirmation step, and a combined count hides that.
+    </div>
 
     <h2 id="tseq">4. TSEQ sequence</h2>
-    <p>TSEQ is the ordered set used in the Generation 2 equalization exchange. It is not a TS1 with a different count. Its purpose is to carry the equalization steps while the two ends adjust transmitter settings and evaluate the result (purpose, length, and state use: verify against spec).</p>
+    <p>TSEQ is the ordered set used in the Generation 2 equalization exchange. Its purpose is to carry the equalization steps while the two ends adjust transmitter settings and evaluate the result (purpose, length, and state use: verify against spec).</p>
     <ul>
       <li><strong>Where it appears:</strong> In the equalization phase of Generation 2 training (verify against spec for the state and the order relative to TS1 and TS2).</li>
       <li><strong>Contents:</strong> Preset and evaluation fields, with positions defined in the specification (verify against spec).</li>

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USB 3 and SuperSpeed Differential Signals | Differential Signals</title>
+  <meta name="description" content="Expert guide to USB 3.x SuperSpeed differential signaling: lanes, encoding, AC coupling, equalization, cabling, measurement with compliance patterns, and common mistakes.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>USB 3 and SuperSpeed Differential Signals</h1>
+    <p>USB 3.x keeps the original USB 2.0 data pair and adds separate high-speed differential pairs for SuperSpeed traffic. These pairs run at 5 to 20 Gb/s per lane, so they behave like a high-speed serial link, not a low-speed bus. Measuring them correctly needs the same discipline as any multi-gigabit link.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#versions">Versions and names</a></li>
+        <li><a href="#pairs">Pairs and connector pins</a></li>
+        <li><a href="#impedance">Impedance and cabling</a></li>
+        <li><a href="#coupling">Encoding and AC coupling</a></li>
+        <li><a href="#equalization">Equalization and link training</a></li>
+        <li><a href="#layout">Board layout</a></li>
+        <li><a href="#measure">Measuring USB 3 signals</a></li>
+        <li><a href="#mistakes">USB 3 measurement mistakes</a></li>
+        <li><a href="#troubleshoot">Troubleshooting checklist</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="versions">1. Versions and names</h2>
+    <p>USB-IF renamed the USB 3.x generations in 2019. Product labels often show the old or new name, so check the rate, not the name alone.</p>
+    <table>
+      <thead>
+        <tr><th>Current name</th><th>Earlier name</th><th>Line rate per lane</th><th>Lanes</th><th>Encoding</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>USB 3.2 Gen 1</td><td>USB 3.0 / SuperSpeed</td><td>5 Gb/s</td><td>1</td><td>8b/10b</td></tr>
+        <tr><td>USB 3.2 Gen 2</td><td>USB 3.1 Gen 2</td><td>10 Gb/s</td><td>1</td><td>128b/132b</td></tr>
+        <tr><td>USB 3.2 Gen 2x2</td><td>USB 3.2 (two lanes)</td><td>10 Gb/s per lane, 20 Gb/s total</td><td>2</td><td>128b/132b</td></tr>
+      </tbody>
+    </table>
+    <p>USB4 uses a different signaling architecture and is not covered here. Check the USB-IF specification for each device's exact capability and certification.</p>
+
+    <h2 id="pairs">2. Pairs and connector pins</h2>
+    <p>A USB 3.x link carries several differential pairs at once:</p>
+    <ul>
+      <li><strong>USB 2.0 pair (D+ / D−):</strong> the original low- and full-speed pair, still used for enumeration and USB 2.0 signaling.</li>
+      <li><strong>SuperSpeed transmit pair (TX+ / TX−):</strong> the high-speed pair driven by the transmitter at that end.</li>
+      <li><strong>SuperSpeed receive pair (RX+ / RX−):</strong> the high-speed pair that end receives on. Each end's TX pair connects to the other end's RX pair.</li>
+    </ul>
+    <p>Standard A and B connectors use nine signal pins for this. USB Type-C uses 24 pins. Type-C has two sets of SuperSpeed pairs so the plug can be inserted either way. The connector's CC pins detect orientation, and the link uses the matching pair set. A probe on the wrong set sees no traffic, so confirm orientation before you measure.</p>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 210" role="img" aria-labelledby="figcap3">
+        <title id="figcap3">USB 3 link with separate TX and RX pairs</title>
+        <rect x="20" y="40" width="160" height="130" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="100" y="105" font-size="14" text-anchor="middle" fill="#0f1b2d">Host</text>
+        <rect x="460" y="40" width="160" height="130" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="540" y="105" font-size="14" text-anchor="middle" fill="#0f1b2d">Device</text>
+        <line x1="180" y1="70" x2="460" y2="70" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="180" y1="90" x2="460" y2="90" stroke="#0b5cad" stroke-width="2.5" stroke-dasharray="6 4"/>
+        <text x="320" y="62" font-size="12" text-anchor="middle" fill="#0b5cad">TX pair (host to device)</text>
+        <line x1="460" y1="130" x2="180" y2="130" stroke="#b45309" stroke-width="2.5"/>
+        <line x1="460" y1="150" x2="180" y2="150" stroke="#b45309" stroke-width="2.5" stroke-dasharray="6 4"/>
+        <text x="320" y="122" font-size="12" text-anchor="middle" fill="#b45309">RX pair (device to host)</text>
+        <text x="320" y="190" font-size="12" text-anchor="middle" fill="#5b6676">USB 2.0 D+/D− pair runs alongside both</text>
+      </svg>
+      <figcaption>Each direction has its own differential pair. Full-duplex traffic runs on both at the same time.</figcaption>
+    </figure>
+
+    <h2 id="impedance">3. Impedance and cabling</h2>
+    <ul>
+      <li><strong>Differential impedance:</strong> SuperSpeed pairs are specified at about 85 Ω differential (±10 percent). This is different from the 90 Ω used by the USB 2.0 pair, so a board that copies a USB 2.0 layout will not meet the SuperSpeed target.</li>
+      <li><strong>Cable quality:</strong> Gen 1 passive cables are specified to about 3 m. Gen 2 passive cables are much shorter, typically about 1 m, because loss rises sharply at 10 Gb/s. Longer runs need active cables or repeaters.</li>
+      <li><strong>Shielding:</strong> Keep the cable shield bonded to the connector shell as the cable specification requires. A poor shield bond raises EMI and can change the common-mode behavior the receiver sees.</li>
+      <li><strong>Connector loss:</strong> Each connector, adapter, and hub adds loss and reflections. Count them in the channel budget, not just the cable.</li>
+    </ul>
+
+    <h2 id="coupling">4. Encoding and AC coupling</h2>
+    <ul>
+      <li><strong>Encoding:</strong> Gen 1 uses 8b/10b. Gen 2 and Gen 2x2 use 128b/132b, which carries less overhead. Both use scrambling and embedded clocking, so the receiver recovers timing from the data edges.</li>
+      <li><strong>AC coupling:</strong> The SuperSpeed transmit lines include series capacitors, with values of 75 to 200 nF in the SuperSpeed specification. These capacitors block DC, so the two ends can use different common-mode voltages. For measurements, the DC level is not meaningful at the receiver, so judge the swing and the timing, not the absolute offset.</li>
+      <li><strong>Spread-spectrum clocking (SSC):</strong> Gen 1 links may use SSC, which modulates the clock by a few thousand parts per million. Measurements need SSC-aware jitter analysis, or the measured jitter includes the deliberate modulation and looks worse than it is.</li>
+    </ul>
+
+    <h2 id="equalization">5. Equalization and link training</h2>
+    <p>At 5 and 10 Gb/s, the channel removes high-frequency energy, so the link relies on equalization.</p>
+    <ul>
+      <li><strong>Transmitter de-emphasis:</strong> The transmitter boosts the high-frequency content of its output to offset channel loss.</li>
+      <li><strong>Receiver equalization:</strong> The receiver adjusts its own filtering to recover the signal.</li>
+      <li><strong>Link training:</strong> Before data flows, the two ends exchange low-frequency periodic signaling (LFPS) and training sequences to set equalization and confirm the link. A link that will not train often points to a cable, connector, or layout problem, not a software problem.</li>
+    </ul>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      A link can train at a lower speed and then fall back, so "it connects" does not prove the 10 Gb/s link is healthy. Confirm the negotiated speed as well as the connection.
+    </div>
+
+    <h2 id="layout">6. Board layout</h2>
+    <ul>
+      <li>Route each SuperSpeed pair as a controlled-impedance differential pair near 85 Ω, with constant width and spacing.</li>
+      <li>Keep TX and RX pairs separated, and keep both away from USB 2.0 D+/D−, clocks, and switching power.</li>
+      <li>Match the length of each pair, and keep the mismatch within the limits in the USB Type-C and USB 3.x layout guidance. Use the length limits in the specification, not a general rule.</li>
+      <li>Place the AC coupling capacitors on the transmit lines in the position the specification requires, and keep the stubs short.</li>
+      <li>Keep a continuous reference plane under the pairs, and minimize layer changes. Where you must change layers, add return vias next to the signal vias.</li>
+    </ul>
+
+    <h2 id="measure">7. Measuring USB 3 signals</h2>
+    <h3>Equipment</h3>
+    <ul>
+      <li><strong>Scope:</strong> Gen 2 measurements need a scope and probes with bandwidth far above the 5 GHz fundamental of a 10 Gb/s NRZ signal. Applying the usual rule of 5 times the fundamental gives about 25 GHz. The USB-IF procedure defines the exact requirement, so use the bandwidth it specifies.</li>
+      <li><strong>Probing:</strong> Use a differential probe for the pair, connected at the receiver pins or through a compliance fixture, with the probe's ground connection as short as possible.</li>
+      <li><strong>Fixtures:</strong> For certification, use the USB-IF compliance test fixture and the device's test mode. Bench probing on a live connector shows useful debug information, but it does not replace the compliance result.</li>
+    </ul>
+    <h3>What to check</h3>
+    <ol class="steps">
+      <li class="step"><h3>Confirm the pair and orientation</h3><p>Identify TX and RX, and for Type-C, identify which SuperSpeed pair set is in use from the CC pins.</p></li>
+      <li class="step"><h3>Check the common-mode level</h3><p>Measure each line to ground. Because AC coupling blocks DC, use the level to confirm the pair is alive, not to judge the signal.</p></li>
+      <li class="step"><h3>Capture the compliance pattern</h3><p>Use the USB-IF compliance patterns, which exercise the worst-case content. Random data may hide the problems the compliance test looks for.</p></li>
+      <li class="step"><h3>Run the eye mask</h3><p>Compare the eye against the transmitter and receiver masks in the specification, and record the margin, not only pass or fail.</p></li>
+      <li class="step"><h3>Check jitter with SSC enabled</h3><p>For Gen 1, make sure the jitter analysis accounts for the spread-spectrum modulation.</p></li>
+      <li class="step"><h3>Confirm the link trains at full speed</h3><p>Verify the negotiated speed with the device or host software, not only from the connection status.</p></li>
+    </ol>
+
+    <h2 id="mistakes">8. USB 3 measurement mistakes</h2>
+    <div class="mistake">
+      <h3>Probing the USB 2.0 pair for a SuperSpeed problem</h3>
+      <p class="why">The USB 2.0 pair carries low-speed signaling and looks normal while the SuperSpeed link fails.</p>
+      <div class="fix"><strong>Fix:</strong> Probe the TX and RX pairs for SuperSpeed issues. Check D+/D− only for enumeration problems.</div>
+    </div>
+    <div class="mistake">
+      <h3>Mixing up TX and RX</h3>
+      <p class="why">The probe sees the wrong direction. A healthy transmitter looks like a fault because the scope is on the receiver pair, or the reverse.</p>
+      <div class="fix"><strong>Fix:</strong> Label TX and RX at each end before connecting, and note which end drives each pair.</div>
+    </div>
+    <div class="mistake">
+      <h3>Probing the wrong Type-C pair set</h3>
+      <p class="why">A reversible plug uses one of two SuperSpeed pair sets. The other set is idle, so a probe on it shows nothing.</p>
+      <div class="fix"><strong>Fix:</strong> Check the CC pins or the device status to find the active orientation, then probe that set.</div>
+    </div>
+    <div class="mistake">
+      <h3>Using a bench scope or probe below Gen 2 bandwidth</h3>
+      <p class="why">Low bandwidth rounds off the edges and hides the eye closure that the compliance test is designed to catch.</p>
+      <div class="fix"><strong>Fix:</strong> Use bandwidth that matches the rate and the USB-IF procedure. Turn off any bandwidth limit.</div>
+    </div>
+    <div class="mistake">
+      <h3>Ignoring SSC in Gen 1 jitter</h3>
+      <p class="why">The deliberate clock modulation looks like random jitter, so a healthy link appears marginal.</p>
+      <div class="fix"><strong>Fix:</strong> Enable SSC-aware analysis, and confirm the jitter result against the spec limit.</div>
+    </div>
+    <div class="mistake">
+      <h3>Probing with a long ground lead</h3>
+      <p class="why">At 5 to 10 Gb/s, a long ground lead adds ringing and overshoot that look like a board problem.</p>
+      <div class="fix"><strong>Fix:</strong> Use the shortest ground connection the probe supports, or a fixture built for the rate.</div>
+    </div>
+    <div class="mistake">
+      <h3>Testing a single device without the full channel</h3>
+      <p class="why">A cable, adapter, or hub changes the loss and the eye. A device that passes alone can fail in the real chain, and the reverse is also true.</p>
+      <div class="fix"><strong>Fix:</strong> Test the device with the cable and adapters it will use, and record which ones were used.</div>
+    </div>
+    <div class="mistake">
+      <h3>Assuming a successful connection means full speed</h3>
+      <p class="why">The link can fall back to a lower speed after poor training, and the device still enumerates.</p>
+      <div class="fix"><strong>Fix:</strong> Read the negotiated speed and compare it with the expected rate.</div>
+    </div>
+
+    <h2 id="troubleshoot">9. Troubleshooting checklist</h2>
+    <ul>
+      <li>Device enumerates but only at USB 2.0 speed: check the SuperSpeed pairs, the connector orientation, and the cable's SuperSpeed wires.</li>
+      <li>Link trains but drops under load: check the eye margin, the cable length, and any extra connectors in the path.</li>
+      <li>Intermittent errors after a cable swap: check the cable's rating (Gen 1 or Gen 2) against the rate you need.</li>
+      <li>Good scope waveform but failing compliance: check the probe fixture, bandwidth setting, and SSC-aware analysis before blaming the board.</li>
+      <li>Passes on one host and fails on another: the host's transmitter or equalization differs, so compare both ends and the channel, not only the device.</li>
+    </ul>
+
+    <p>Related: <a href="fundamentals.html">differential signal fundamentals</a>, <a href="measurement.html">measurement methods</a>, and the <a href="reference.html">reference page</a>.</p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ordered Sets and Training | Differential Signals</title>
+  <meta name="description" content="USB 3.x ordered sets reference: TS1, TS2, and TSEQ training sequences, the training flow between two ports, and equalization preset exchange.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>Ordered Sets and Training</h1>
+    <p>Ordered sets are fixed symbol sequences that carry link control during training and during some low-level link events. The training sets TS1 and TS2, and the equalization set TSEQ, are the ones a debugger meets most often. This page covers their roles, the order in which a link exchanges them, and how equalization presets are requested. The rules are in the USB 3.2 Specification, Revision 1.1 (June 2022). Every field position, count, and length here is marked verify against spec unless it is derived from a value that is marked.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-lfps.html">&larr; Previous: LFPS Signaling</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-ltssm.html">Next: LTSSM: Link Training State Machine &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#format">Ordered set format</a></li>
+        <li><a href="#ts1">TS1 sequence</a></li>
+        <li><a href="#ts2">TS2 sequence</a></li>
+        <li><a href="#tseq">TSEQ sequence</a></li>
+        <li><a href="#flow">Training flow</a></li>
+        <li><a href="#eq">Equalization training</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="format">1. Ordered set format</h2>
+    <ul>
+      <li><strong>Leading comma:</strong> Every ordered set starts with a comma symbol (COM). The receiver uses it to find symbol boundaries. The COM code is covered on the encoding page (verify against spec for the code and its use in each framing).</li>
+      <li><strong>Fixed positions:</strong> Fields follow COM at fixed symbol positions. Decoding a field needs the position table from the specification. Do not decode from memory.</li>
+      <li><strong>No scrambling:</strong> Ordered sets are not passed through the data scrambler (verify against spec).</li>
+      <li><strong>Framing differs by generation:</strong> The 8b/10b and 128b/132b framings do not carry the same ordered-set layout. Confirm which framing a given state uses (verify against spec).</li>
+      <li><strong>Sets in training:</strong> TS1, TS2, and TSEQ are the training sets covered here. Other sets, such as SKP, are covered on the encoding and PIPE pages.</li>
+    </ul>
+
+    <h2 id="ts1">2. TS1 sequence</h2>
+    <p>TS1 is the first training set exchanged after the LFPS handshake. Each side sends TS1 continuously while it trains. A receiver uses TS1 to lock symbols and align lanes, then to read the link and lane identifiers, the advertised rate, and the training control bits.</p>
+    <ul>
+      <li><strong>Where it appears:</strong> Polling and Recovery training states (verify against spec for state names).</li>
+      <li><strong>Identifier:</strong> TS1 has its own identifier value that tells it apart from TS2 (verify against spec for the value and position).</li>
+      <li><strong>Lane and link fields:</strong> The set carries a link number and a lane number so the partner can check lane assignment (verify against spec for field widths).</li>
+      <li><strong>Rate and control:</strong> Rate advertisement and training control bits, including the bits that request hot reset or loopback, sit in fixed positions (verify against spec for each bit).</li>
+      <li><strong>Equalization fields:</strong> Generation 2 TS1 carries the preset request fields used in equalization. Their position and meaning are verify against spec.</li>
+      <li><strong>Advance rule:</strong> The receiver must see a defined number of consecutive matching TS1 sets before it moves on (count: verify against spec).</li>
+    </ul>
+
+    <h2 id="ts2">3. TS2 sequence</h2>
+    <p>TS2 follows the TS1 exchange. Its role is to confirm that both ends have the same configuration and are ready to leave training. The set differs from TS1 by its identifier and by the control values it carries (verify against spec).</p>
+    <ul>
+      <li><strong>Where it appears:</strong> After TS1 agreement, in the Polling and Recovery paths that lead to U0 (verify against spec for state names).</li>
+      <li><strong>Confirmation count:</strong> The receiver must see a defined number of consecutive TS2 sets before it moves to U0 (count: verify against spec).</li>
+      <li><strong>Mismatch:</strong> A TS2 whose fields do not match the configuration sends the port back to an earlier training step (return state: verify against spec).</li>
+      <li><strong>Reading a capture:</strong> A trace that shows TS1 sets but no TS2 means training stopped before the confirmation step. Check the TS1 fields for the cause.</li>
+    </ul>
+
+    <h2 id="tseq">4. TSEQ sequence</h2>
+    <p>TSEQ is the ordered set used in the Generation 2 equalization exchange. It is not a TS1 with a different count. Its purpose is to carry the equalization steps while the two ends adjust transmitter settings and evaluate the result (purpose, length, and state use: verify against spec).</p>
+    <ul>
+      <li><strong>Where it appears:</strong> In the equalization phase of Generation 2 training (verify against spec for the state and the order relative to TS1 and TS2).</li>
+      <li><strong>Contents:</strong> Preset and evaluation fields, with positions defined in the specification (verify against spec).</li>
+      <li><strong>Count:</strong> The number of TSEQ sets per step is verify against spec.</li>
+      <li><strong>Capture tip:</strong> A TSEQ-looking set on a Gen 1 link is unexpected. Check the negotiated rate before deciding whether the capture is correct (verify against spec).</li>
+    </ul>
+
+    <h2 id="flow">5. Training flow</h2>
+    <p>The order below is a summary for reading a capture. The counts and the states are verify against spec.</p>
+    <ol class="steps">
+      <li class="step"><h3>LFPS handshake</h3><p>Both ends exchange Polling LFPS until each sees the other (see the LFPS page).</p></li>
+      <li class="step"><h3>TS1 exchange</h3><p>Both ends send TS1 with their link, lane, rate, and control fields until the receivers agree.</p></li>
+      <li class="step"><h3>Equalization, Gen 2</h3><p>TSEQ and preset requests adjust the transmitter until the receiver accepts a setting (verify against spec).</p></li>
+      <li class="step"><h3>TS2 confirmation</h3><p>Both ends send TS2 until the defined count is seen on each side.</p></li>
+      <li class="step"><h3>Enter U0</h3><p>The link leaves training and starts normal traffic. The LTSSM page shows the state path.</p></li>
+    </ol>
+    <figure class="figure">
+      <svg viewBox="0 0 760 380" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Training sequence between a host port and a device port</title>
+        <defs>
+          <marker id="arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b5cad"/></marker>
+          <marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker>
+        </defs>
+        <text x="150" y="28" font-size="14" text-anchor="middle" fill="#0f1b2d">Host port</text>
+        <text x="610" y="28" font-size="14" text-anchor="middle" fill="#0f1b2d">Device port</text>
+        <line x1="150" y1="40" x2="150" y2="352" stroke="#5b6676" stroke-dasharray="4 4"/>
+        <line x1="610" y1="40" x2="610" y2="352" stroke="#5b6676" stroke-dasharray="4 4"/>
+        <line x1="150" y1="80" x2="610" y2="80" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-b)"/>
+        <text x="380" y="72" font-size="13" text-anchor="middle" fill="#0f1b2d">Polling LFPS, host to device</text>
+        <line x1="610" y1="112" x2="150" y2="112" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-b)"/>
+        <text x="380" y="104" font-size="13" text-anchor="middle" fill="#0f1b2d">Polling LFPS, device to host</text>
+        <line x1="150" y1="160" x2="610" y2="160" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-b)"/>
+        <text x="380" y="152" font-size="13" text-anchor="middle" fill="#0f1b2d">TS1 with lane and rate fields</text>
+        <line x1="610" y1="192" x2="150" y2="192" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-b)"/>
+        <text x="380" y="184" font-size="13" text-anchor="middle" fill="#0f1b2d">TS1 from device</text>
+        <line x1="150" y1="240" x2="610" y2="240" stroke="#b45309" stroke-width="2" marker-end="url(#arr-a)"/>
+        <text x="380" y="232" font-size="13" text-anchor="middle" fill="#b45309">TSEQ with preset request (Gen 2)</text>
+        <line x1="610" y1="272" x2="150" y2="272" stroke="#b45309" stroke-width="2" marker-end="url(#arr-a)"/>
+        <text x="380" y="264" font-size="13" text-anchor="middle" fill="#b45309">TSEQ response</text>
+        <line x1="150" y1="310" x2="610" y2="310" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-b)"/>
+        <text x="380" y="302" font-size="13" text-anchor="middle" fill="#0f1b2d">TS2 confirmation, both ways</text>
+        <text x="380" y="340" font-size="13" text-anchor="middle" fill="#5b6676">Message order is simplified. Counts and field values: verify against spec.</text>
+      </svg>
+      <figcaption>Simplified training exchange. Blue arrows are TS1 and TS2 exchanges. Amber arrows are the Gen 2 equalization step. Counts, order, and field values are verify against spec.</figcaption>
+    </figure>
+
+    <h2 id="eq">6. Equalization training</h2>
+    <p>At 10 Gb/s the channel removes much more high-frequency energy than at 5 Gb/s. Equalization lets the transmitter shape its output so the receiver can recover the data. A transmitter preset is one predefined combination of transmitter settings. The receiver picks a preset by request, not by a direct register write.</p>
+    <ul>
+      <li><strong>Preset count:</strong> The number of presets, and what each one sets, are verify against spec.</li>
+      <li><strong>Request path:</strong> The receiver asks for a preset through the training-set fields (field and encoding: verify against spec).</li>
+      <li><strong>Evaluation:</strong> The receiver measures link quality after each setting, then asks for the next setting or accepts the current one (evaluation method: verify against spec).</li>
+      <li><strong>Gen 1 and Gen 2 differences:</strong> Equalization steps differ between generations. The exact difference is verify against spec.</li>
+      <li><strong>Loop risk:</strong> If one side keeps asking for a preset that the other side cannot give, the exchange repeats. The port may fall back and retry (fallback and retry limit: verify against spec).</li>
+    </ul>
+    <figure class="figure">
+      <svg viewBox="0 0 760 260" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Equalization preset request loop between transmitter and receiver</title>
+        <defs>
+          <marker id="arr-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b5cad"/></marker>
+          <marker id="arr-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker>
+        </defs>
+        <rect x="30" y="90" width="180" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="120" y="116" font-size="13" text-anchor="middle" fill="#0f1b2d">Transmitter applies</text>
+        <text x="120" y="134" font-size="13" text-anchor="middle" fill="#0f1b2d">a preset</text>
+        <rect x="290" y="90" width="180" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="380" y="116" font-size="13" text-anchor="middle" fill="#0f1b2d">Channel and</text>
+        <text x="380" y="134" font-size="13" text-anchor="middle" fill="#0f1b2d">connectors</text>
+        <rect x="550" y="90" width="180" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="640" y="116" font-size="13" text-anchor="middle" fill="#0f1b2d">Receiver measures</text>
+        <text x="640" y="134" font-size="13" text-anchor="middle" fill="#0f1b2d">link quality</text>
+        <line x1="210" y1="120" x2="288" y2="120" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-l)"/>
+        <line x1="470" y1="120" x2="548" y2="120" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-l)"/>
+        <path d="M640,150 V200 H120 V152" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr-f)"/>
+        <text x="380" y="222" font-size="13" text-anchor="middle" fill="#b45309">Request next preset in a training-set field (verify against spec)</text>
+        <text x="20" y="248" font-size="13" fill="#5b6676">Loop repeats until a preset is accepted or training times out (verify against spec).</text>
+      </svg>
+      <figcaption>Preset request loop. The receiver evaluates each setting and asks for another through a training-set field. Field positions and the accept rule are verify against spec.</figcaption>
+    </figure>
+
+    <h2 id="key-numbers">7. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>TS1 length in symbols</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, ordered-set chapter</td></tr>
+        <tr><td>TS2 length in symbols</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, ordered-set chapter</td></tr>
+        <tr><td>TSEQ length in symbols</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, ordered-set and equalization chapters</td></tr>
+        <tr><td>Bits per TS set at 8b/10b</td><td>symbol count × 10</td><td>derived: 10 bits per 8b/10b symbol, times the verified symbol count</td></tr>
+        <tr><td>Consecutive TS1 sets before advancing</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LTSSM chapter</td></tr>
+        <tr><td>Consecutive TS2 sets before U0</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LTSSM chapter</td></tr>
+        <tr><td>TX preset count</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, equalization description</td></tr>
+        <tr><td>Gen 1 and Gen 2 equalization difference</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, equalization description</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">8. Common errors</h2>
+    <div class="mistake">
+      <h3>Decoding field values from memory</h3>
+      <p class="why">Field positions and value meanings are easy to misremember. A wrong position reads a rate or a preset field as a control bit and sends the analysis in the wrong direction.</p>
+      <div class="fix"><strong>Fix:</strong> Take the field table from the specification for the exact revision. Record that revision in the capture notes before decoding.</div>
+    </div>
+    <div class="mistake">
+      <h3>Ignoring lane polarity or lane reversal</h3>
+      <p class="why">A swapped P and N leg, or a reversed lane order, makes lane alignment or lane-number checks fail. The training then looks like a protocol fault.</p>
+      <div class="fix"><strong>Fix:</strong> Check the polarity and lane order against the board and cable map before reading the training fields. Confirm the device's polarity handling in the specification (verify against spec).</div>
+    </div>
+    <div class="mistake">
+      <h3>A preset mismatch that makes training loop</h3>
+      <p class="why">The receiver keeps requesting a preset the transmitter cannot provide, or the two ends evaluate the same setting differently. Training repeats and never reaches TS2.</p>
+      <div class="fix"><strong>Fix:</strong> Log each requested preset and the one finally accepted. Check the channel loss and the device's preset support, then compare with the rules in the specification.</div>
+    </div>
+    <div class="mistake">
+      <h3>Treating TS1 and TS2 as the same set</h3>
+      <p class="why">A capture with only TS1 sets shows that training has not reached the confirmation step. Counting both as one type hides where training stopped.</p>
+      <div class="fix"><strong>Fix:</strong> Classify each set by its identifier, then count TS1 and TS2 separately per state.</div>
+    </div>
+
+    <h2 id="specs">9. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): ordered-set chapter, covering TS1, TS2, and TSEQ layouts (chapter name and field positions: verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): LTSSM chapter, covering the training states and advance counts (verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): Gen 2 equalization description, covering presets and the request path (verify against spec).</li>
+    </ul>
+    <p>This page names chapters only. It does not quote the specification text or its tables.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-lfps.html">&larr; Previous: LFPS Signaling</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-ltssm.html">Next: LTSSM: Link Training State Machine &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

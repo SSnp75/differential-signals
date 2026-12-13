@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LFPS Signaling | Differential Signals</title>
+  <meta name="description" content="USB 3.x LFPS reference: low-frequency periodic signaling, polling, ping, U1 and U2 exit, and receiver detection, with timing diagrams and common errors.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>LFPS Signaling</h1>
+    <p>LFPS (low-frequency periodic signaling) is the signal a SuperSpeed transmitter sends before any data framing exists. It runs on the SuperSpeed TX pair at a frequency far below the data rate, so the partner can see it while its clock recovery is not yet locked. The LTSSM uses LFPS for polling, ping, U1 and U2 exit, and receiver detection. The rules are in the USB 3.2 Specification, Revision 1.1 (June 2022). Values not checked against that document are marked verify against spec.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-encoding.html">&larr; Previous: Encoding and Symbol Framing</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-ordered-sets.html">Next: Ordered Sets and Training &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#basics">LFPS signaling basics</a></li>
+        <li><a href="#timing">LFPS waveform and timing</a></li>
+        <li><a href="#polling">Polling LFPS</a></li>
+        <li><a href="#ping">Ping LFPS</a></li>
+        <li><a href="#u-exit">U1 and U2 exit LFPS</a></li>
+        <li><a href="#receiver-detect">Receiver detection</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="basics">1. LFPS signaling basics</h2>
+    <ul>
+      <li><strong>Carrier:</strong> A differential burst of periodic transitions on a SuperSpeed TX pair. LFPS is not framed as 8b/10b or 128b/132b symbols, so it carries no data and is not scrambled (verify against spec).</li>
+      <li><strong>Frequency band:</strong> LFPS sits far below the line rate. The allowed band is in the electrical chapter (verify against spec).</li>
+      <li><strong>Each end drives its own TX pair.</strong> A state change needs the partner's LFPS bursts seen on its RX pair. Both directions are checked, one at a time, by the LTSSM.</li>
+      <li><strong>Separate detection path:</strong> The receiver has an LFPS detector that works while the data path is not locked (verify against spec for the detector behavior and thresholds).</li>
+      <li><strong>Idle level:</strong> Between bursts the pair holds a defined common-mode level, not a data pattern (verify against spec).</li>
+    </ul>
+    <p>An LFPS burst is identified by its toggle rate and its gap. A decoder that expects symbols will report nonsense, so classify the capture by timing and LTSSM state first.</p>
+
+    <h2 id="timing">2. LFPS waveform and timing</h2>
+    <p>A transmitter sends a burst, goes idle for a fixed interval, then sends the next burst. The burst is a run of toggles at the LFPS period. The receiver looks for the burst length, the toggle period, and the repeat interval. Every value below is named only. Take the numbers from the timing table in the specification.</p>
+    <ul>
+      <li><strong>tPeriod:</strong> Time between two same-direction edges inside a burst. It sets the LFPS frequency.</li>
+      <li><strong>tBurst:</strong> Length of one burst of toggling (verify against spec).</li>
+      <li><strong>tRepeat:</strong> Time from the start of one burst to the start of the next (verify against spec).</li>
+      <li><strong>Amplitude and common mode:</strong> Differential swing and the common-mode level during bursts and idle (verify against spec).</li>
+    </ul>
+    <figure class="figure">
+      <svg viewBox="0 0 760 260" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">LFPS burst timing with two bursts, repeat interval, and idle gap</title>
+        <text x="20" y="22" font-size="13" fill="#5b6676">TX pair, one leg shown (not to scale)</text>
+        <path d="M60,170 V130 H90 V170 H120 V130 H150 V170 H180 V130 H210 V170 H240 V130 H270 V170 H300 H420 V130 H450 V170 H480 V130 H510 V170 H540 V130 H570 V170 H600 H700" fill="none" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="60" y1="100" x2="300" y2="100" stroke="#b45309" stroke-width="1.5"/>
+        <line x1="60" y1="92" x2="60" y2="108" stroke="#b45309" stroke-width="1.5"/>
+        <line x1="300" y1="92" x2="300" y2="108" stroke="#b45309" stroke-width="1.5"/>
+        <text x="180" y="92" font-size="13" text-anchor="middle" fill="#b45309">tBurst (verify)</text>
+        <line x1="60" y1="60" x2="420" y2="60" stroke="#b45309" stroke-width="1.5"/>
+        <line x1="60" y1="52" x2="60" y2="68" stroke="#b45309" stroke-width="1.5"/>
+        <line x1="420" y1="52" x2="420" y2="68" stroke="#b45309" stroke-width="1.5"/>
+        <text x="240" y="50" font-size="13" text-anchor="middle" fill="#b45309">tRepeat (verify)</text>
+        <line x1="60" y1="222" x2="120" y2="222" stroke="#5b6676" stroke-width="1.5"/>
+        <line x1="60" y1="214" x2="60" y2="230" stroke="#5b6676" stroke-width="1.5"/>
+        <line x1="120" y1="214" x2="120" y2="230" stroke="#5b6676" stroke-width="1.5"/>
+        <text x="90" y="244" font-size="13" text-anchor="middle" fill="#5b6676">tPeriod (verify)</text>
+        <text x="360" y="200" font-size="13" text-anchor="middle" fill="#0f1b2d">idle: no toggling</text>
+      </svg>
+      <figcaption>LFPS timing sketch. Bursts repeat with idle gaps between them. The brackets name tBurst, tRepeat, and tPeriod. Their values are verify against spec.</figcaption>
+    </figure>
+
+    <h2 id="polling">3. Polling LFPS</h2>
+    <p>Polling LFPS is the signal used in the Polling state, which follows a successful receiver detection. Each end sends repeated bursts, and each end answers the partner's bursts. Training sets start only after the LFPS handshake completes.</p>
+    <ul>
+      <li><strong>Entry:</strong> From Rx.Detect, after the receiver is found on the pair (see the LTSSM page).</li>
+      <li><strong>Handshake:</strong> A side that sees the partner's Polling LFPS bursts responds with its own bursts. The exit needs a defined count of consecutive bursts seen (verify against spec).</li>
+      <li><strong>Exit:</strong> The state moves on to the training-set exchange described on the ordered-sets page.</li>
+      <li><strong>Timeout:</strong> If the partner's bursts are not seen before a timeout, the port falls back to detection or to the inactive state (timeout and destination: verify against spec).</li>
+      <li><strong>Compliance branch:</strong> Polling has a separate branch for compliance testing. It is not a normal path (verify against spec).</li>
+    </ul>
+
+    <h2 id="ping">4. Ping LFPS</h2>
+    <p>Ping LFPS is a short LFPS exchange used while a link is in a low-power state. One side asks whether the partner is ready to return to U0. The partner answers with its own ping response. The request is not a link-state change by itself.</p>
+    <ul>
+      <li><strong>Who sends:</strong> The side that wants to transfer data sends the ping. Confirm the sender role and the response pattern (verify against spec).</li>
+      <li><strong>Response:</strong> The partner answers with an LFPS response pattern that differs from the request pattern (verify against spec for the pattern and count).</li>
+      <li><strong>Result:</strong> The link stays in its low-power state until the exit sequence finishes (verify against spec).</li>
+      <li><strong>Distinction:</strong> Ping is a readiness check. Exit is a state change. Logs often show both with the same LFPS appearance, so use the LTSSM state to tell them apart.</li>
+    </ul>
+
+    <h2 id="u-exit">5. U1 and U2 exit LFPS</h2>
+    <p>U1 and U2 are link power states. A link leaves them when either side drives an exit LFPS burst. The exit goes through the recovery path, not straight to U0 (destination: verify against spec, see the LTSSM page).</p>
+    <ul>
+      <li><strong>Burst family:</strong> The exit uses the same LFPS signal family as polling. A trigger set on the LFPS burst can capture both (verify against spec for the pattern).</li>
+      <li><strong>Exit latency:</strong> The U1 and U2 exit latency values are on the power page (page 12). This page does not repeat them.</li>
+      <li><strong>U3 exit:</strong> U3 also leaves on LFPS. Its path differs from U1 and U2 (verify against spec).</li>
+      <li><strong>Debug:</strong> A link that never leaves U1 or U2 can show the exit burst on the wire but no response from the partner. Check both directions before blaming one end.</li>
+    </ul>
+
+    <h2 id="receiver-detect">6. Receiver detection</h2>
+    <p>Receiver detection runs in the Rx.Detect state. The port asks whether a receiver is connected to a pair before it starts polling. The transmitter drives a defined pulse or step onto the pair and measures how the pair settles. A receiver termination changes that response, so the measured time constant differs from the open case.</p>
+    <ul>
+      <li><strong>Per pair:</strong> Detection is done on the pair, so a missing partner keeps the port in Rx.Detect and the port retries (retry interval: verify against spec).</li>
+      <li><strong>Pulse and threshold:</strong> The pulse shape, the measurement window, and the decision threshold are defined in the specification (verify against spec).</li>
+      <li><strong>Probe effect:</strong> A probe or interposer adds load to the pair. A loaded pair can look like a receiver is present, or a real receiver can be masked. Measure with the load the specification expects (verify against spec).</li>
+    </ul>
+    <figure class="figure">
+      <svg viewBox="0 0 760 280" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Receiver detection sequence: pulse, pair response, and the port decision</title>
+        <defs>
+          <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b5cad"/></marker>
+        </defs>
+        <rect x="20" y="40" width="200" height="56" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="120" y="66" font-size="13" text-anchor="middle" fill="#0f1b2d">1. TX drives pulse</text>
+        <text x="120" y="84" font-size="13" text-anchor="middle" fill="#0f1b2d">on the pair</text>
+        <rect x="280" y="40" width="200" height="56" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="380" y="66" font-size="13" text-anchor="middle" fill="#0f1b2d">2. Pair settles with</text>
+        <text x="380" y="84" font-size="13" text-anchor="middle" fill="#0f1b2d">or without termination</text>
+        <rect x="540" y="40" width="200" height="56" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="640" y="66" font-size="13" text-anchor="middle" fill="#0f1b2d">3. Port measures</text>
+        <text x="640" y="84" font-size="13" text-anchor="middle" fill="#0f1b2d">the response</text>
+        <line x1="220" y1="68" x2="278" y2="68" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <line x1="480" y1="68" x2="538" y2="68" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <line x1="600" y1="96" x2="600" y2="150" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <line x1="580" y1="96" x2="330" y2="150" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr-blue)"/>
+        <text x="470" y="120" font-size="13" text-anchor="middle" fill="#b45309">no termination</text>
+        <text x="660" y="130" font-size="13" text-anchor="start" fill="#0b5cad">termination</text>
+        <rect x="200" y="150" width="260" height="56" rx="8" fill="#fdf6ec" stroke="#b45309" stroke-width="2"/>
+        <text x="330" y="176" font-size="13" text-anchor="middle" fill="#0f1b2d">Not found: stay in Rx.Detect</text>
+        <text x="330" y="194" font-size="13" text-anchor="middle" fill="#0f1b2d">and retry (verify against spec)</text>
+        <rect x="500" y="150" width="240" height="56" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="620" y="176" font-size="13" text-anchor="middle" fill="#0f1b2d">Found: go to Polling</text>
+        <text x="620" y="194" font-size="13" text-anchor="middle" fill="#0f1b2d">(verify against spec)</text>
+        <text x="20" y="250" font-size="13" fill="#5b6676">Pulse shape, threshold, and retry interval are defined in the specification. The diagram is not to scale.</text>
+      </svg>
+      <figcaption>Receiver detection decision flow. The pair response decides whether the port moves to Polling or stays in Rx.Detect. Pulse and threshold values are verify against spec.</figcaption>
+    </figure>
+
+    <h2 id="key-numbers">7. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>LFPS frequency band</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, electrical chapter (name verify against spec)</td></tr>
+        <tr><td>LFPS period (from frequency)</td><td>1 / f</td><td>derived: tPeriod equals one over the LFPS frequency</td></tr>
+        <tr><td>tBurst</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LFPS signaling section</td></tr>
+        <tr><td>tRepeat</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LFPS signaling section</td></tr>
+        <tr><td>Consecutive bursts seen before Polling exit</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LTSSM chapter, Polling state</td></tr>
+        <tr><td>Polling timeout</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LTSSM chapter, Polling state</td></tr>
+        <tr><td>Receiver detection pulse and threshold</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LTSSM chapter, Rx.Detect state</td></tr>
+        <tr><td>LFPS amplitude and common-mode level</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, electrical chapter (name verify against spec)</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">8. Common errors</h2>
+    <div class="mistake">
+      <h3>Scope bandwidth or timebase too coarse for LFPS</h3>
+      <p class="why">A timebase tuned for a data eye shows one fragment of a burst or a flat line. The gap, the repeat, and the burst count are all lost.</p>
+      <div class="fix"><strong>Fix:</strong> Set a timebase that shows several bursts and the idle gap between them. Read tBurst, tRepeat, and tPeriod from the spec table, not from the screen alone.</div>
+    </div>
+    <div class="mistake">
+      <h3>Treating LFPS as data</h3>
+      <p class="why">A decoder built for 8b/10b or 128b/132b symbols reports random symbols for LFPS, which has no symbol framing.</p>
+      <div class="fix"><strong>Fix:</strong> Classify the capture by timing and by LTSSM state. Decode symbols only after training sets or data appear.</div>
+    </div>
+    <div class="mistake">
+      <h3>Probing the idle Type-C pair set during receiver detection</h3>
+      <p class="why">On a reversible Type-C connector one SuperSpeed pair set is idle. A probe there shows no response, which looks like a missing receiver.</p>
+      <div class="fix"><strong>Fix:</strong> Find the active pair set from the CC state (see the Type-C integration page), probe that set, and record the orientation in the capture notes.</div>
+    </div>
+    <div class="mistake">
+      <h3>Treating a successful detection as a usable link</h3>
+      <p class="why">Detection only shows that a termination is present on the pair. Polling, training, and U0 can still fail.</p>
+      <div class="fix"><strong>Fix:</strong> Confirm each next state: Polling, then the training sets, then U0. Do not call the link good from detection alone.</div>
+    </div>
+
+    <h2 id="specs">9. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): LFPS signaling section (chapter name verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): LTSSM chapter, Rx.Detect, Polling, and U1, U2, U3 exit behavior (chapter name and state details verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): electrical chapter for LFPS frequency, amplitude, and common mode (verify against spec).</li>
+    </ul>
+    <p>This page names chapters only. It does not quote the specification text or its tables.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-encoding.html">&larr; Previous: Encoding and Symbol Framing</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-ordered-sets.html">Next: Ordered Sets and Training &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

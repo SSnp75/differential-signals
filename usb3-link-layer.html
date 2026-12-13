@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Link Layer | Differential Signals</title>
+  <meta name="description" content="USB 3.x link layer reference: link commands, initialization, hot and warm reset, error recovery, credit-based flow control, scrambling, and link power management.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>Link Layer</h1>
+    <p>The link layer sits between the physical training state machine and the protocol packets. It carries link commands, sets up flow control, checks and retries packets, scrambles data, and runs link power handshakes. This page covers those functions as reference material. The rules are in the USB 3.2 Specification, Revision 1.1 (June 2022), link layer chapter. Names, counts, and sizes not checked against that document are marked verify against spec.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-ltssm.html">&larr; Previous: LTSSM: Link Training State Machine</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-protocol.html">Next: Protocol Layer Packets &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#commands">Link commands</a></li>
+        <li><a href="#init">Link initialization</a></li>
+        <li><a href="#resets">Hot reset and warm reset</a></li>
+        <li><a href="#errors">Error recovery mechanisms</a></li>
+        <li><a href="#flow">Flow control and credit-based flow control</a></li>
+        <li><a href="#scrambling">Scrambling and descrambling</a></li>
+        <li><a href="#lpm">Link power management</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="commands">1. Link commands</h2>
+    <p>Link commands are link-level messages exchanged between the two ends of a link. They are separate from transaction and data packets. They carry acknowledgments, ready and not-ready signals, credit returns, ping and its response, link function setting, and power handshakes. The names used in the specification include ACK, NRDY, ERDY, PING, PING_RESPONSE, SET_LINK_FUNCTION, LGOOD, and LCRD (all names and their encodings: verify against spec).</p>
+    <ul>
+      <li><strong>Acknowledgment:</strong> ACK confirms receipt of a packet. Its sequence-number rules are on the protocol page (verify against spec).</li>
+      <li><strong>Ready signals:</strong> ERDY and NRDY tell the partner whether the receiving side can take traffic for a stream or endpoint (verify against spec for the use).</li>
+      <li><strong>Ping:</strong> PING and PING_RESPONSE check that the partner is reachable and ready. Their use in low-power exit is described in the LFPS page for the LFPS form (verify against spec).</li>
+      <li><strong>Credit return:</strong> Link command returns free flow-control credits to the sender (name and timing: verify against spec).</li>
+    </ul>
+
+    <h2 id="init">2. Link initialization</h2>
+    <p>Once the LTSSM reaches U0, the link layer starts its own setup. Each side learns the buffer space the partner offers and sets its credit counters. Normal packets wait until this exchange is complete.</p>
+    <ul>
+      <li><strong>Trigger:</strong> Entry to U0 after training (see the LTSSM page).</li>
+      <li><strong>Exchange:</strong> Link commands carry the initial state, including the initial credit values (command sequence and fields: verify against spec).</li>
+      <li><strong>Credit source:</strong> The sender takes its starting credits from the receiver's advertised buffer space. It does not assume a fixed count (verify against spec).</li>
+      <li><strong>Gate:</strong> Packets other than link commands are held until the initial exchange completes (verify against spec).</li>
+    </ul>
+
+    <h2 id="resets">3. Hot reset and warm reset</h2>
+    <p>Both resets clear link-layer state, but they start in different places. A hot reset is triggered through training sets and returns through the LTSSM. A warm reset is a port-level reset that returns the link to detection. Which state survives each reset is verify against spec.</p>
+    <ul>
+      <li><strong>Hot reset trigger:</strong> A training set with the hot reset control bit (see the LTSSM page). The link layer drops in-flight packets and restarts from initialization (verify against spec for what is cleared).</li>
+      <li><strong>Warm reset trigger:</strong> The port reset logic, which sends the link back to Rx.Detect and then through training again (verify against spec).</li>
+      <li><strong>Sequence state:</strong> Retry buffers and sequence numbers are reset or kept according to the spec rule for each reset type (verify against spec).</li>
+      <li><strong>Device state:</strong> Whether a device keeps its configuration after each reset type is verify against spec and depends on the device design.</li>
+    </ul>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      Hot reset and warm reset look alike in a link log, because both end with a retrain. Record the trigger for each one. The trigger tells you whether the training sets or the port reset logic started it.
+    </div>
+
+    <h2 id="errors">4. Error recovery mechanisms</h2>
+    <p>The link layer checks each packet, retries bad packets, and escalates to the LTSSM when errors keep coming. The exact retry rules and thresholds are verify against spec.</p>
+    <ul>
+      <li><strong>Packet check:</strong> Each packet carries a CRC. A receiver that finds a bad CRC rejects the packet (CRC type per packet: verify against spec).</li>
+      <li><strong>Retry buffer:</strong> The sender keeps each sent packet until it is acknowledged, so it can resend (buffer depth and rule: verify against spec).</li>
+      <li><strong>Retry request:</strong> The receiver asks for a resend through a link command, or the sender resends after a timeout (mechanism: verify against spec).</li>
+      <li><strong>Error count:</strong> Repeated errors above a defined threshold move the link to Recovery (threshold: verify against spec, see the LTSSM page).</li>
+      <li><strong>Escalation:</strong> If recovery fails, the link moves to a fallback state, then detection (verify against spec).</li>
+    </ul>
+
+    <h2 id="flow">5. Flow control and credit-based flow control</h2>
+    <p>Flow control keeps a sender from overrunning the receiver's buffers. USB 3.x uses credits. The sender holds a count of free buffer slots for each buffer type. Each packet sent uses one credit. The receiver frees a slot when its consumer drains the buffer, then returns a credit to the sender.</p>
+    <ul>
+      <li><strong>Buffer types:</strong> Header packets and data packets use separate buffer pools, so each has its own credit count (split and sizes: verify against spec).</li>
+      <li><strong>Sender rule:</strong> A packet is sent only when the matching credit count is above zero. At zero, the sender holds the packet (verify against spec).</li>
+      <li><strong>Credit return:</strong> A link command returns credits to the sender. The count returned per command is verify against spec.</li>
+      <li><strong>Stream readiness:</strong> Ready signals decide whether a stream or endpoint can take traffic, which is separate from the credit count (verify against spec).</li>
+      <li><strong>Underflow:</strong> A sender that counts returned credits wrong runs out of credits, or sends with none. The receiver then overruns its buffer or rejects the packet (verify against spec for the response).</li>
+    </ul>
+    <h3>Credit-based flow control diagram</h3>
+    <figure class="figure">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Credit-based flow control between a sender with credit counters and a receiver with header and data buffers</title>
+        <defs>
+          <marker id="arr-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b5cad"/></marker>
+          <marker id="arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker>
+        </defs>
+        <rect x="20" y="40" width="210" height="180" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="125" y="66" font-size="14" text-anchor="middle" fill="#0f1b2d">Sender</text>
+        <rect x="40" y="82" width="170" height="44" rx="6" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="125" y="102" font-size="13" text-anchor="middle" fill="#0f1b2d">Header credits: count</text>
+        <text x="125" y="118" font-size="13" text-anchor="middle" fill="#5b6676">(verify against spec)</text>
+        <rect x="40" y="140" width="170" height="44" rx="6" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="125" y="160" font-size="13" text-anchor="middle" fill="#0f1b2d">Data credits: count</text>
+        <text x="125" y="176" font-size="13" text-anchor="middle" fill="#5b6676">(verify against spec)</text>
+        <text x="125" y="206" font-size="13" text-anchor="middle" fill="#0f1b2d">Hold packet at zero</text>
+
+        <rect x="530" y="40" width="210" height="180" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="635" y="66" font-size="14" text-anchor="middle" fill="#0f1b2d">Receiver</text>
+        <rect x="550" y="82" width="170" height="44" rx="6" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="635" y="108" font-size="13" text-anchor="middle" fill="#0f1b2d">Header buffer slots</text>
+        <rect x="550" y="140" width="170" height="44" rx="6" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="635" y="166" font-size="13" text-anchor="middle" fill="#0f1b2d">Data buffer slots</text>
+        <text x="635" y="206" font-size="13" text-anchor="middle" fill="#0f1b2d">Slot freed when drained</text>
+
+        <line x1="232" y1="104" x2="548" y2="104" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-c)"/>
+        <text x="390" y="96" font-size="13" text-anchor="middle" fill="#0b5cad">Header packet sent: count − 1</text>
+        <line x1="232" y1="162" x2="548" y2="162" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr-c)"/>
+        <text x="390" y="154" font-size="13" text-anchor="middle" fill="#0b5cad">Data packet sent: count − 1</text>
+
+        <path d="M548,250 H232" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr-r)"/>
+        <text x="390" y="240" font-size="13" text-anchor="middle" fill="#b45309">Link command returns credits: count + k</text>
+        <text x="390" y="272" font-size="13" text-anchor="middle" fill="#5b6676">Command name, k, and timing: verify against spec</text>
+      </svg>
+      <figcaption>Credit-based flow control. The sender spends one credit per packet. The receiver frees a buffer slot when its consumer drains it, and a link command returns the credit. Credit split, return count, and command timing are verify against spec.</figcaption>
+    </figure>
+
+    <h2 id="scrambling">6. Scrambling and descrambling</h2>
+    <p>Scrambling spreads the data pattern so the line has enough transitions for clock recovery and so repeated patterns carry less spectral energy. The transmitter XORs the data with a pseudo-random sequence from a linear feedback shift register (LFSR). The receiver applies the same sequence to recover the data.</p>
+    <ul>
+      <li><strong>Polynomial and seed:</strong> The LFSR polynomial, seed, and any reset point are verify against spec. The encoding page covers the scrambling rule in its own section.</li>
+      <li><strong>Reset point:</strong> The LFSR is reset at a defined ordered set (verify against spec). Both ends must agree on the reset point, or the descrambler output is wrong.</li>
+      <li><strong>Scope:</strong> Which symbols are scrambled, and which ordered sets bypass the scrambler, is verify against spec.</li>
+      <li><strong>Test modes:</strong> Some test modes disable scrambling. A capture taken with scrambling disabled decodes differently from a normal link (verify against spec for the test mode).</li>
+    </ul>
+
+    <h2 id="lpm">7. Link power management</h2>
+    <p>The link layer carries the handshakes that move a link into and out of U1 and U2. The state definitions, entry and exit triggers, and latency tolerance are on the power states page (page 12). This section covers only the link-layer part.</p>
+    <ul>
+      <li><strong>Handshake:</strong> Link commands carry the entry and exit requests between the two ends (command names: verify against spec).</li>
+      <li><strong>Exit path:</strong> The exit uses LFPS, covered on the LFPS page, then the link returns to U0 through the training path (verify against spec).</li>
+      <li><strong>Exit latency:</strong> The link layer does not set the exit latency. The specification defines it (verify against spec), and the power page lists the values.</li>
+    </ul>
+
+    <h2 id="key-numbers">8. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Header credits per link direction</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, link layer chapter, flow control</td></tr>
+        <tr><td>Data buffer credits per link direction</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, link layer chapter, flow control</td></tr>
+        <tr><td>Credits used per packet</td><td>1 per packet of each type (verify)</td><td>USB 3.2 Rev 1.1, link layer chapter (verify against spec)</td></tr>
+        <tr><td>Link command names</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, link layer chapter</td></tr>
+        <tr><td>Retry or error threshold before Recovery</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, link layer and LTSSM chapters</td></tr>
+        <tr><td>Scrambler reset point</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, encoding and scrambling chapter</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">9. Common errors</h2>
+    <div class="mistake">
+      <h3>Miscounting returned credits</h3>
+      <p class="why">A sender that adds the wrong count, or adds a credit twice, runs its counter below the real free space. It then sends with no buffer behind the packet, or stalls with buffer space free.</p>
+      <div class="fix"><strong>Fix:</strong> Track the credit count for each buffer type on both ends. Log the count at each send and each return, and check the sums against the advertised values.</div>
+    </div>
+    <div class="mistake">
+      <h3>Mixing up warm reset and hot reset</h3>
+      <p class="why">Both end in a retrain, so a log that records only "reset" hides which path ran. The debug steps for each path differ.</p>
+      <div class="fix"><strong>Fix:</strong> Record the trigger for each reset, either a training set with the hot reset control bit or a port reset from the port logic.</div>
+    </div>
+    <div class="mistake">
+      <h3>Disabling scrambling in a capture</h3>
+      <p class="why">A capture taken with scrambling off, or with a test mode left on, decodes to a pattern that a normal decoder will not match. The result looks like a data error.</p>
+      <div class="fix"><strong>Fix:</strong> Keep scrambling on for normal captures. Turn off scrambling only for a test that needs it, and record that setting with the capture.</div>
+    </div>
+    <div class="mistake">
+      <h3>Treating one CRC error as a failing link</h3>
+      <p class="why">A single bad packet is normal in a noisy link. The link-layer retry handles it. Escalating on one error hides the real trend.</p>
+      <div class="fix"><strong>Fix:</strong> Count errors over time and compare the count with the threshold in the specification (verify against spec) before changing the link.</div>
+    </div>
+
+    <h2 id="specs">10. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): link layer chapter, covering link commands, initialization, flow control, and error recovery (chapter names: verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): encoding and scrambling chapter, for the scrambler rule (verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): LTSSM chapter, for reset and Recovery entry (verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): link power management chapter, for U1 and U2 handshakes (verify against spec).</li>
+    </ul>
+    <p>This page names chapters only. It does not quote the specification text or its tables.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-ltssm.html">&larr; Previous: LTSSM: Link Training State Machine</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-protocol.html">Next: Protocol Layer Packets &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LTSSM: Link Training State Machine | Differential Signals</title>
+  <meta name="description" content="USB 3.x LTSSM reference: full state diagram with RxDetect, Polling, Recovery, U-states, Hot Reset, Loopback, Compliance, and error and timeout transitions.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>LTSSM: Link Training State Machine</h1>
+    <p>The Link Training and Status State Machine (LTSSM) controls every SuperSpeed link state: detection, polling, training, operation, power save, recovery, reset, loopback, and compliance. This page draws the full state set and every error and timeout transition, then gives the reference data for debugging. The state names follow the USB 3.2 Specification, Revision 1.1 (June 2022), LTSSM chapter. State names, timers, and transitions are verify against spec, because this page was drafted without the specification text.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-ordered-sets.html">&larr; Previous: Ordered Sets and Training</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-link-layer.html">Next: Link Layer &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#role">Role of the LTSSM</a></li>
+        <li><a href="#diagram">Full state diagram</a></li>
+        <li><a href="#states">State reference</a></li>
+        <li><a href="#transitions">Transition table and error transitions</a></li>
+        <li><a href="#resets">Hot reset and warm reset entry</a></li>
+        <li><a href="#loopback-compliance">Loopback and compliance entry</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="role">1. Role of the LTSSM</h2>
+    <ul>
+      <li><strong>Scope:</strong> The LTSSM runs on each SuperSpeed link. It decides when the transmitter sends LFPS, training sets, or data, and when it changes speed or equalization.</li>
+      <li><strong>Training path:</strong> A link moves from detection to polling, then to training, then to U0 where data flows.</li>
+      <li><strong>Power states inside the same machine:</strong> U0, U1, U2, and U3 are link power states. They describe whether the link is operating or saving power. They do not say which training step failed. Read the U-state in a trace as a power condition and the training states as a health condition.</li>
+      <li><strong>Recovery path:</strong> Errors and rate changes move the link to Recovery, which retrains it, then back to U0 or into a fallback state.</li>
+      <li><strong>Test path:</strong> Loopback and Compliance are test paths. They are not part of normal operation.</li>
+    </ul>
+
+    <h2 id="diagram">2. Full state diagram</h2>
+    <p>The diagram shows all 12 states that this page covers. The numbers on the arrows match the transition table in section 4. Dashed amber arrows are error or timeout transitions. Dashed grey is the compliance entry. Every arrow is verify against spec.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 940 420" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Full LTSSM state diagram with all states and numbered transitions, including error and timeout arrows</title>
+        <defs>
+          <marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b5cad"/></marker>
+          <marker id="ah-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker>
+          <marker id="ah-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6676"/></marker>
+        </defs>
+
+        <!-- states -->
+        <rect x="20" y="30" width="150" height="46" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="95" y="58" font-size="14" text-anchor="middle" fill="#0f1b2d">SS.Disabled</text>
+        <rect x="270" y="30" width="150" height="46" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="345" y="58" font-size="14" text-anchor="middle" fill="#0f1b2d">Rx.Detect</text>
+        <rect x="520" y="30" width="150" height="46" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="595" y="58" font-size="14" text-anchor="middle" fill="#0f1b2d">Polling</text>
+        <rect x="770" y="30" width="150" height="46" rx="8" fill="#eef5fc" stroke="#5b6676" stroke-width="2"/>
+        <text x="845" y="58" font-size="14" text-anchor="middle" fill="#0f1b2d">Compliance</text>
+
+        <rect x="20" y="180" width="150" height="46" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="95" y="208" font-size="14" text-anchor="middle" fill="#0f1b2d">SS.Inactive</text>
+        <rect x="270" y="180" width="150" height="46" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="345" y="208" font-size="14" text-anchor="middle" fill="#0f1b2d">U1</text>
+        <rect x="520" y="180" width="150" height="46" rx="8" fill="#e6f7ea" stroke="#0b5cad" stroke-width="2"/>
+        <text x="595" y="208" font-size="14" text-anchor="middle" fill="#0f1b2d">U0</text>
+        <rect x="770" y="180" width="150" height="46" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="845" y="208" font-size="14" text-anchor="middle" fill="#0f1b2d">U2</text>
+
+        <rect x="20" y="330" width="150" height="46" rx="8" fill="#eef5fc" stroke="#5b6676" stroke-width="2"/>
+        <text x="95" y="358" font-size="14" text-anchor="middle" fill="#0f1b2d">Hot Reset</text>
+        <rect x="270" y="330" width="150" height="46" rx="8" fill="#eef5fc" stroke="#5b6676" stroke-width="2"/>
+        <text x="345" y="358" font-size="14" text-anchor="middle" fill="#0f1b2d">Loopback</text>
+        <rect x="520" y="330" width="150" height="46" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="595" y="358" font-size="14" text-anchor="middle" fill="#0f1b2d">Recovery</text>
+        <rect x="770" y="330" width="150" height="46" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="845" y="358" font-size="14" text-anchor="middle" fill="#0f1b2d">U3</text>
+
+        <!-- transitions -->
+        <line x1="170" y1="53" x2="268" y2="53" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="220" y="44" font-size="14" text-anchor="middle" fill="#0f1b2d">1</text>
+
+        <line x1="420" y1="53" x2="518" y2="53" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="470" y="44" font-size="14" text-anchor="middle" fill="#0f1b2d">2</text>
+
+        <line x1="518" y1="70" x2="422" y2="70" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-amber)"/>
+        <text x="470" y="88" font-size="14" text-anchor="middle" fill="#b45309">3</text>
+
+        <line x1="595" y1="78" x2="595" y2="178" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="606" y="132" font-size="14" text-anchor="start" fill="#0f1b2d">4</text>
+
+        <line x1="670" y1="53" x2="768" y2="53" stroke="#5b6676" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-grey)"/>
+        <text x="720" y="44" font-size="14" text-anchor="middle" fill="#5b6676">5</text>
+
+        <line x1="558" y1="228" x2="558" y2="328" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-amber)"/>
+        <text x="548" y="282" font-size="14" text-anchor="end" fill="#b45309">6</text>
+
+        <line x1="634" y1="328" x2="634" y2="228" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="644" y="282" font-size="14" text-anchor="start" fill="#0f1b2d">7</text>
+
+        <line x1="518" y1="190" x2="422" y2="190" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="470" y="184" font-size="14" text-anchor="middle" fill="#0f1b2d">8</text>
+
+        <line x1="422" y1="216" x2="518" y2="216" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="470" y="236" font-size="14" text-anchor="middle" fill="#0f1b2d">9</text>
+
+        <line x1="670" y1="190" x2="768" y2="190" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="720" y="184" font-size="14" text-anchor="middle" fill="#0f1b2d">10</text>
+
+        <line x1="768" y1="216" x2="670" y2="216" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="720" y="236" font-size="14" text-anchor="middle" fill="#0f1b2d">11</text>
+
+        <line x1="422" y1="226" x2="518" y2="330" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-amber)"/>
+        <text x="452" y="272" font-size="14" text-anchor="end" fill="#b45309">12</text>
+
+        <line x1="770" y1="226" x2="672" y2="330" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-amber)"/>
+        <text x="728" y="270" font-size="14" text-anchor="start" fill="#b45309">13</text>
+
+        <line x1="845" y1="228" x2="845" y2="328" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="855" y="282" font-size="14" text-anchor="start" fill="#0f1b2d">14</text>
+
+        <line x1="768" y1="353" x2="672" y2="353" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="720" y="346" font-size="14" text-anchor="middle" fill="#0f1b2d">15</text>
+
+        <line x1="518" y1="353" x2="422" y2="353" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="470" y="346" font-size="14" text-anchor="middle" fill="#0f1b2d">16</text>
+
+        <path d="M580,376 V402 H95 V378" fill="none" stroke="#0b5cad" stroke-width="2" marker-end="url(#ah-blue)"/>
+        <text x="330" y="416" font-size="14" text-anchor="middle" fill="#0f1b2d">17</text>
+
+        <line x1="518" y1="345" x2="170" y2="226" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-amber)"/>
+        <text x="330" y="298" font-size="14" text-anchor="middle" fill="#b45309">18</text>
+
+        <line x1="150" y1="180" x2="268" y2="78" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah-amber)"/>
+        <text x="200" y="122" font-size="14" text-anchor="end" fill="#b45309">19</text>
+      </svg>
+      <figcaption>Full LTSSM state diagram. Blue solid arrows are normal transitions. Amber dashed arrows are error or timeout transitions (3, 6, 12, 13, 18, 19). Grey dashed is the compliance entry (5). The transitions for Hot Reset, Loopback, and Compliance exits (rows 20 to 22 in the table) are not drawn. All transitions and states are verify against spec.</figcaption>
+    </figure>
+
+    <h2 id="states">3. State reference</h2>
+    <p>Each row gives the role of the state and the timers or counts that belong to it. Every timer and count is verify against spec.</p>
+    <table>
+      <thead>
+        <tr><th>State</th><th>Role</th><th>Timers and counts</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>SS.Disabled</td><td>Port is disabled or not yet enabled.</td><td>verify against spec</td></tr>
+        <tr><td>Rx.Detect</td><td>Looks for a receiver on the pair.</td><td>Retry interval: verify against spec</td></tr>
+        <tr><td>Polling</td><td>LFPS handshake, then training sets.</td><td>Polling timeout and burst count: verify against spec</td></tr>
+        <tr><td>Compliance</td><td>Test path that sends the compliance pattern.</td><td>Exit condition: verify against spec</td></tr>
+        <tr><td>SS.Inactive</td><td>Fallback after repeated failure.</td><td>Inactive timer: verify against spec</td></tr>
+        <tr><td>U0</td><td>Operational state where data flows.</td><td>None listed in this table</td></tr>
+        <tr><td>U1</td><td>Low-power state with fast exit.</td><td>Entry and exit timing: see the power page, verify against spec</td></tr>
+        <tr><td>U2</td><td>Deeper low-power state.</td><td>Entry and exit timing: see the power page, verify against spec</td></tr>
+        <tr><td>U3</td><td>Suspend state.</td><td>Resume path: verify against spec</td></tr>
+        <tr><td>Recovery</td><td>Retrains the link after an error or rate change.</td><td>Recovery timeout and error count: verify against spec</td></tr>
+        <tr><td>Hot Reset</td><td>Link reset driven from training sets.</td><td>Reset duration: verify against spec</td></tr>
+        <tr><td>Loopback</td><td>Test path that returns received symbols.</td><td>Exit condition: verify against spec</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="transitions">4. Transition table and error transitions</h2>
+    <p>Rows 1 to 19 are drawn in Figure 1. Rows 20 to 22 are exits that the figure omits. Every row is verify against spec. Rows marked error or timeout are the ones a capture shows when a link fails.</p>
+    <table>
+      <thead>
+        <tr><th>No.</th><th>From</th><th>To</th><th>Trigger (as understood, verify against spec)</th><th>Kind</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>SS.Disabled</td><td>Rx.Detect</td><td>Port enabled</td><td>Normal</td></tr>
+        <tr><td>2</td><td>Rx.Detect</td><td>Polling</td><td>Receiver found on the pair</td><td>Normal</td></tr>
+        <tr><td>3</td><td>Polling</td><td>Rx.Detect</td><td>Polling timeout before the partner's bursts are seen</td><td>Error or timeout</td></tr>
+        <tr><td>4</td><td>Polling</td><td>U0</td><td>Training sets complete and TS2 confirmed</td><td>Normal</td></tr>
+        <tr><td>5</td><td>Polling</td><td>Compliance</td><td>Compliance branch selected</td><td>Test path</td></tr>
+        <tr><td>6</td><td>U0</td><td>Recovery</td><td>Error or retrain request</td><td>Error</td></tr>
+        <tr><td>7</td><td>Recovery</td><td>U0</td><td>Recovery completes</td><td>Normal</td></tr>
+        <tr><td>8</td><td>U0</td><td>U1</td><td>Link power entry</td><td>Normal</td></tr>
+        <tr><td>9</td><td>U1</td><td>U0</td><td>Exit by LFPS</td><td>Normal</td></tr>
+        <tr><td>10</td><td>U0</td><td>U2</td><td>Link power entry</td><td>Normal</td></tr>
+        <tr><td>11</td><td>U2</td><td>U0</td><td>Exit by LFPS</td><td>Normal</td></tr>
+        <tr><td>12</td><td>U1</td><td>Recovery</td><td>Error while in U1</td><td>Error</td></tr>
+        <tr><td>13</td><td>U2</td><td>Recovery</td><td>Error while in U2</td><td>Error</td></tr>
+        <tr><td>14</td><td>U2</td><td>U3</td><td>Suspend request</td><td>Normal</td></tr>
+        <tr><td>15</td><td>U3</td><td>Recovery</td><td>Resume by LFPS</td><td>Normal</td></tr>
+        <tr><td>16</td><td>Recovery</td><td>Loopback</td><td>Loopback requested in a training set</td><td>Test path</td></tr>
+        <tr><td>17</td><td>Recovery</td><td>Hot Reset</td><td>Hot reset requested in a training set</td><td>Reset</td></tr>
+        <tr><td>18</td><td>Recovery</td><td>SS.Inactive</td><td>Recovery timeout or repeated failure</td><td>Error or timeout</td></tr>
+        <tr><td>19</td><td>SS.Inactive</td><td>Rx.Detect</td><td>Inactive timer expires</td><td>Error or timeout</td></tr>
+        <tr><td>20</td><td>Hot Reset</td><td>Rx.Detect</td><td>Reset completes (not drawn)</td><td>Reset</td></tr>
+        <tr><td>21</td><td>Loopback</td><td>Rx.Detect</td><td>Loopback exit (not drawn)</td><td>Test path</td></tr>
+        <tr><td>22</td><td>Compliance</td><td>Rx.Detect</td><td>Warm reset exit (not drawn)</td><td>Test path</td></tr>
+      </tbody>
+    </table>
+    <p>Two notes for reading the table. U3 is also entered from U0 in some flows (verify against spec), and that entry is not drawn. Retry and error counts before a fallback are verify against spec.</p>
+
+    <h2 id="resets">5. Hot reset and warm reset entry</h2>
+    <ul>
+      <li><strong>Hot reset:</strong> Signaled through the training sets (the hot reset control bit: verify against spec). The port enters Hot Reset and leaves it into detection (verify against spec for the exit target).</li>
+      <li><strong>Warm reset:</strong> A reset from the port logic, not from the training sets. It returns the link to detection. The trigger and the state after it are verify against spec.</li>
+      <li><strong>USB 2.0 bus reset:</strong> A different mechanism on the USB 2.0 pair, with its own duration rules (verify against spec in the USB 2.0 Specification, Revision 2.0).</li>
+    </ul>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      A hot reset in a trace comes from training sets. A warm reset comes from the port. Logs that record only "reset" hide which one happened, and the fix differs for each.
+    </div>
+
+    <h2 id="loopback-compliance">6. Loopback and compliance entry</h2>
+    <ul>
+      <li><strong>Loopback:</strong> Entered from Recovery when a training set requests it (verify against spec). The port returns the symbols it receives. It is used for test and characterization.</li>
+      <li><strong>Compliance:</strong> Entered from Polling on the compliance branch (verify against spec). The port sends the compliance pattern for test equipment. A live product should not reach this state.</li>
+      <li><strong>Exit:</strong> Loopback and Compliance exits are verify against spec, and rows 21 and 22 of the table list them.</li>
+    </ul>
+    <div class="callout">
+      <strong>Note</strong>
+      Test setups can force loopback and compliance. A field unit that enters either state needs a test-setup check before it is treated as a link fault.
+    </div>
+
+    <h2 id="key-numbers">7. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Top-level states drawn in Figure 1</td><td>12</td><td>derived: count of state boxes in the figure</td></tr>
+        <tr><td>Total top-level states in the spec</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LTSSM chapter</td></tr>
+        <tr><td>Polling LFPS timeout</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LTSSM chapter, Polling</td></tr>
+        <tr><td>Recovery timeout</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LTSSM chapter, Recovery</td></tr>
+        <tr><td>Error count before reset or fallback</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LTSSM and link layer chapters</td></tr>
+        <tr><td>Rx.Detect retry interval</td><td>verify against spec</td><td>USB 3.2 Rev 1.1, LTSSM chapter, Rx.Detect</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">8. Common errors</h2>
+    <div class="mistake">
+      <h3>Confusing U-states with LTSSM states</h3>
+      <p class="why">A trace shows U1 and the reader takes it as a training failure. U1 is a power state inside normal operation, so the cause lies elsewhere.</p>
+      <div class="fix"><strong>Fix:</strong> Read the U-state as a power condition. For a training failure, read the state before U0 and the last training set seen.</div>
+    </div>
+    <div class="mistake">
+      <h3>Leaving error transitions off the diagram</h3>
+      <p class="why">A happy-path diagram hides the states a link falls into when training fails. The reader then misses the fallback to SS.Inactive or the return to Rx.Detect.</p>
+      <div class="fix"><strong>Fix:</strong> Use the numbered transition table in section 4 and check each error row against the specification.</div>
+    </div>
+    <div class="mistake">
+      <h3>Treating compliance entry as a normal path</h3>
+      <p class="why">A link that reaches Compliance is on a test path. Treating it as a normal link leads to wrong conclusions about the partner and the channel.</p>
+      <div class="fix"><strong>Fix:</strong> Check whether a test fixture or test mode was active. Record the entry and the exit in the log.</div>
+    </div>
+    <div class="mistake">
+      <h3>Reading the diagram as a single straight path</h3>
+      <p class="why">Recovery and the U-state loops mean a healthy link can pass through Recovery more than once. A single pass through the diagram is not the expected pattern.</p>
+      <div class="fix"><strong>Fix:</strong> Count how often each state is entered in a capture. Compare the count with the expected behavior in the specification.</div>
+    </div>
+
+    <h2 id="specs">9. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): LTSSM chapter, state list, timers, and transitions (chapter name and state details: verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): link power management chapter, for U0 to U3 entry and exit (verify against spec).</li>
+      <li>USB 2.0 Specification, Revision 2.0, chapter 7, for the USB 2.0 bus reset contrast (verify against spec).</li>
+    </ul>
+    <p>This page names chapters only. It does not quote the specification text or its state diagram.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-ordered-sets.html">&larr; Previous: Ordered Sets and Training</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-link-layer.html">Next: Link Layer &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

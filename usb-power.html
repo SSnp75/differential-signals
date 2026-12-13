@@ -117,7 +117,7 @@
     </div>
 
     <h2 id="lpm">2. Link Power Management (LPM)</h2>
-    <p>LPM is the handshake that moves a link between U0 and the low-power states. The host starts the transition and the device accepts or rejects it. The host decides when to request a low-power state using the exit latency that the device reports and the latency tolerance that the device sends (sections 3 and 6).</p>
+    <p>LPM is the handshake that moves a link between U0 and the low-power states. The host starts the transition and the device accepts or rejects it. The host decides when to request a low-power state using the exit latency that the device reports and the latency tolerance that the device sends (section 3).</p>
     <ul>
       <li><strong>Entry:</strong> the host sends an LPM request for the target state. The device accepts when it can enter that state, and the link moves to the low-power state after the handshake (verify against spec for the packet and timing).</li>
       <li><strong>Exit:</strong> either end can start an exit by signaling. U1 and U2 exits use LFPS (verify against spec). The link then returns to U0 and resumes normal packet traffic.</li>
@@ -154,7 +154,7 @@
     <p>The host limits how much current each device may draw from VBUS. The device declares its maximum draw in the configuration descriptor, and the host adds up the draw of all devices on a port or hub. A device that asks for more than the budget can fail enumeration or be refused a configuration.</p>
     <ul>
       <li><strong>Supply:</strong> VBUS is 5 V nominal (verify against spec for the tolerance band).</li>
-      <li><strong>USB 2.0 units:</strong> each unit is 100 mA. The default device maximum is 500 mA, which the device can raise only in a configuration it selects (verify against spec).</li>
+      <li><strong>USB 2.0 units:</strong> each unit is 100 mA. Before configuration, a USB 2.0 device may draw up to 100 mA. After the host selects a high-power configuration, the device may draw up to 500 mA (verify against spec for both limits and the configuration rule).</li>
       <li><strong>SuperSpeed units:</strong> each unit is 150 mA. A SuperSpeed device can draw up to 900 mA (verify against spec for the unit and the maximum).</li>
       <li><strong>Declared versus actual:</strong> the declared maximum is a limit, not a measurement. A device that draws more than it declared can cause a brownout even when enumeration succeeds.</li>
       <li><strong>Hub budget:</strong> a hub's own port budget limits its downstream devices. A bus-powered hub that is fully loaded can refuse a device even when the host has power to spare (verify against spec).</li>
@@ -168,7 +168,8 @@
       <tbody>
         <tr><td>VBUS nominal voltage</td><td>5 V</td><td>verify against spec</td></tr>
         <tr><td>USB 2.0 unit load</td><td>100 mA</td><td>verify against spec</td></tr>
-        <tr><td>USB 2.0 default maximum</td><td>500 mA</td><td>verify against spec</td></tr>
+        <tr><td>USB 2.0 unconfigured limit</td><td>100 mA</td><td>verify against spec</td></tr>
+        <tr><td>USB 2.0 default maximum, configured</td><td>500 mA</td><td>verify against spec; configured limit, not the unconfigured limit</td></tr>
         <tr><td>SuperSpeed unit load</td><td>150 mA</td><td>verify against spec</td></tr>
         <tr><td>SuperSpeed device maximum</td><td>900 mA</td><td>verify against spec</td></tr>
         <tr><td>U1 exit latency</td><td>Set by the device, reported in the SuperSpeed capability</td><td>verify against spec</td></tr>

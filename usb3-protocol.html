@@ -95,6 +95,18 @@
       <li><strong>Flow control values:</strong> a TP can report buffer or sequence status back to the sender, which the sender uses before it transmits more DPs (verify against spec).</li>
       <li><strong>CRC:</strong> a TP carries a CRC over its header. The CRC type and coverage are verify against spec.</li>
     </ul>
+    <table>
+      <thead>
+        <tr><th>Field</th><th>Width</th><th>Purpose</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Packet type (TP subtype)</td><td>verify against spec</td><td>Selects the TP subtype, and so the field layout that follows</td><td>verify against spec</td></tr>
+        <tr><td>Route string</td><td>verify against spec</td><td>Carries the hub path so the TP reaches the right function</td><td>verify against spec</td></tr>
+        <tr><td>Device address</td><td>verify against spec</td><td>Identifies the target function</td><td>verify against spec</td></tr>
+        <tr><td>Flow control or sequence status</td><td>verify against spec</td><td>Reports buffer or sequence state to the sender</td><td>verify against spec</td></tr>
+        <tr><td>CRC</td><td>verify against spec</td><td>Protects the TP before its fields are used</td><td>verify against spec</td></tr>
+      </tbody>
+    </table>
     <p>A TP is short, so a single bit error in its type field changes its meaning completely. A trace decoder that reads a TP as a DP header will report false routing and sequence errors.</p>
 
     <h2 id="hp">3. Header Packet (HP)</h2>
@@ -107,6 +119,20 @@
       <li><strong>Sequence number:</strong> identifies this DP so the receiver can detect loss, duplication, and order errors (see section 7).</li>
       <li><strong>Packet-specific fields:</strong> carry the DP type and, for stream transfers, the stream identifier (verify against spec).</li>
     </ul>
+    <table>
+      <thead>
+        <tr><th>Field</th><th>Width</th><th>Purpose</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Header length</td><td>16 bytes, including CRC</td><td>Fixed size of the HP</td><td>verify against spec</td></tr>
+        <tr><td>Header CRC</td><td>16 bits</td><td>Protects the HP before any field is trusted</td><td>verify against spec</td></tr>
+        <tr><td>Route string</td><td>verify against spec</td><td>Hub-by-hub path to the device</td><td>verify against spec</td></tr>
+        <tr><td>Device address</td><td>verify against spec</td><td>Identifies the target function</td><td>verify against spec</td></tr>
+        <tr><td>Endpoint number</td><td>verify against spec</td><td>Identifies the target endpoint</td><td>verify against spec</td></tr>
+        <tr><td>Sequence number</td><td>5 bits</td><td>Detects loss, duplication, and order errors</td><td>verify against spec</td></tr>
+        <tr><td>Packet-specific fields (DP type, stream ID)</td><td>verify against spec</td><td>Depends on the transfer type</td><td>verify against spec</td></tr>
+      </tbody>
+    </table>
     <p>The HP is not the whole DP. A DP is HP plus DPP plus payload CRC. Counting only the HP as "the packet" undercounts the bytes on the wire by the full payload length.</p>
 
     <figure class="figure">
@@ -134,7 +160,7 @@
       <li><strong>Maximum DPP size:</strong> 1024 bytes per DP for SuperSpeed (verify against spec). A transfer larger than this is split across several DPs.</li>
       <li><strong>Payload CRC:</strong> a 32-bit CRC covers the DPP (verify against spec for polynomial and coverage). It is separate from the HP CRC, so a payload error and a header error produce different failures.</li>
       <li><strong>Zero-length DP:</strong> a DP can carry no payload bytes. Its use is defined per transfer type (verify against spec).</li>
-      <li><strong>Alignment:</strong> the DPP is padded or sized to the alignment rule in the spec (verify against spec). A trace decoder that assumes byte alignment where the spec requires dword alignment will split the CRC at the wrong byte.</li>
+      <li><strong>Alignment:</strong> the DPP is padded or sized to the alignment rule in the spec (verify against spec). If a rule requires dword alignment, a trace decoder that assumes byte alignment would split the payload CRC at the wrong byte. This is a hypothetical example until the rule is confirmed.</li>
     </ul>
     <p>The payload CRC covers only the DPP. A CRC error on the payload leaves the header valid, so the receiver can still identify the packet and request a retry for that sequence number.</p>
 
@@ -166,11 +192,11 @@
     </ul>
 
     <h2 id="retry">8. Retry and acknowledgment handling</h2>
-    <p>The receiver confirms accepted DPs with an acknowledgment TP that names the last good sequence number. The sender keeps each DP until it has been acknowledged. When the sender sees no acknowledgment in time, or the receiver reports an error, the sender retransmits from the first unacknowledged sequence number.</p>
+    <p>The receiver confirms accepted DPs with an acknowledgment TP that carries a sequence number field. Whether that field holds the last accepted sequence number or the next expected one is verify against spec. The sender keeps each DP until it has been acknowledged. When the sender sees no acknowledgment in time, or the receiver reports an error, the sender retransmits from the first unacknowledged sequence number. The ACK timeout and retry count are not given on this page. Their values are in the link layer and protocol chapters (verify against spec).</p>
     <ol class="steps">
       <li class="step"><h3>Send the DP</h3><p>The host sends a DP with the next sequence number for the endpoint. The sender keeps a copy until acknowledged.</p></li>
       <li class="step"><h3>Receiver checks the HP and payload</h3><p>The receiver checks the HP CRC, then the sequence number, then the payload CRC. A failed check or a wrong sequence number triggers the error path.</p></li>
-      <li class="step"><h3>Acknowledge accepted DPs</h3><p>On success, the receiver returns an acknowledgment TP that carries the accepted sequence number.</p></li>
+      <li class="step"><h3>Acknowledge accepted DPs</h3><p>On success, the receiver returns an acknowledgment TP that carries a sequence number field (which value it holds is verify against spec).</p></li>
       <li class="step"><h3>Retry on missing or failed acknowledgment</h3><p>On timeout or a negative response, the sender retransmits from the first unacknowledged DP. Timeout length and retry count are verify against spec.</p></li>
     </ol>
     <figure class="figure">
@@ -185,7 +211,7 @@
         <text x="320" y="62" font-size="12" text-anchor="middle" fill="#0b5cad">DP, sequence 4</text>
         <line x1="520" y1="105" x2="120" y2="105" stroke="#b45309" stroke-width="2"/>
         <polygon points="120,105 132,99 132,111" fill="#b45309"/>
-        <text x="320" y="97" font-size="12" text-anchor="middle" fill="#b45309">ACK TP, accepted 4</text>
+        <text x="320" y="97" font-size="12" text-anchor="middle" fill="#b45309">ACK TP, seq 4</text>
         <line x1="120" y1="145" x2="400" y2="145" stroke="#0b5cad" stroke-width="2"/>
         <polygon points="400,145 388,139 388,151" fill="#0b5cad"/>
         <text x="260" y="137" font-size="12" text-anchor="middle" fill="#0b5cad">DP, sequence 5</text>
@@ -197,7 +223,7 @@
         <text x="320" y="222" font-size="12" text-anchor="middle" fill="#0b5cad">DP retry, sequence 5</text>
         <line x1="520" y1="265" x2="120" y2="265" stroke="#b45309" stroke-width="2"/>
         <polygon points="120,265 132,259 132,271" fill="#b45309"/>
-        <text x="320" y="257" font-size="12" text-anchor="middle" fill="#b45309">ACK TP, accepted 5</text>
+        <text x="320" y="257" font-size="12" text-anchor="middle" fill="#b45309">ACK TP, seq 5</text>
       </svg>
       <figcaption>A DP is acknowledged by sequence number. Sequence 5 is lost, so the host retransmits it after the timeout and the device acknowledges it.</figcaption>
     </figure>
@@ -220,6 +246,10 @@
         <tr><td>Sequence number width</td><td>5 bits, 32 values, wraps</td><td>verify against spec</td></tr>
         <tr><td>ITP nominal interval</td><td>125 microseconds</td><td>verify against spec</td></tr>
         <tr><td>Hub tier limit for route string</td><td>Set by the spec</td><td>verify against spec</td></tr>
+        <tr><td>ITP timestamp width</td><td>Not stated on this page</td><td>verify against spec</td></tr>
+        <tr><td>Route string width</td><td>Not stated on this page; one entry per hub tier</td><td>verify against spec</td></tr>
+        <tr><td>ACK timeout (retry timing)</td><td>Not stated on this page</td><td>verify against spec</td></tr>
+        <tr><td>Retry count before error recovery</td><td>Not stated on this page</td><td>verify against spec</td></tr>
       </tbody>
     </table>
 

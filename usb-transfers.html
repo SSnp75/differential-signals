@@ -124,7 +124,7 @@
     </ul>
 
     <h2 id="interrupt">4. Interrupt transfers</h2>
-    <p>Interrupt transfers carry small, time-sensitive messages such as input events. The host polls the endpoint at the interval set in the endpoint descriptor. The device answers a poll with data when it has data, and with a NAK when it does not. Interrupt transfers are retried on error, but their timing comes from the polling schedule.</p>
+    <p>Interrupt transfers carry small, time-sensitive messages such as input events. The host polls the endpoint at the interval set in the endpoint descriptor. On full-speed and high-speed buses, the device answers a poll with data when it has data, and with a NAK when it does not. SuperSpeed endpoints use the ready handshake instead of NAK (verify against spec for the exact packet sequence). Interrupt transfers are retried on error, but their timing comes from the polling schedule.</p>
     <ul>
       <li><strong>Interval field:</strong> the bInterval value in the endpoint descriptor sets the polling period. The unit depends on the speed and is not the same on every bus (see the key numbers table).</li>
       <li><strong>Full-speed interval:</strong> the period is given in milliseconds, with a range set by the spec (verify against spec for the range).</li>

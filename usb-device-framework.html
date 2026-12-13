@@ -147,7 +147,7 @@
     <ul>
       <li><strong>Endpoint address:</strong> the endpoint number and the direction bit. Direction in the address is the only place the host learns IN from OUT for that endpoint.</li>
       <li><strong>Attributes:</strong> the transfer type (control, isochronous, bulk, or interrupt). Isochronous endpoints also set their synchronization and usage types (verify against spec).</li>
-      <li><strong>Maximum packet size:</strong> the largest DPP per packet on a USB 2.0 link. SuperSpeed bulk endpoints use the companion for their larger limits.</li>
+      <li><strong>Maximum packet size:</strong> wMaxPacketSize sets the largest DPP per packet for the endpoint. For a SuperSpeed bulk endpoint that value is 1024 bytes (verify against spec). The companion does not carry the packet size. It adds the burst and stream limits.</li>
       <li><strong>Interval:</strong> the polling or service interval. The unit depends on speed and transfer type, and a SuperSpeed interval uses a power-of-two encoding (verify against spec). Section 8 of <a href="usb-transfers.html">USB Transfers</a> covers the timing.</li>
       <li><strong>Endpoint companion descriptor:</strong> 6 bytes, placed immediately after the endpoint descriptor it belongs to. Fields are the maximum burst size, the stream or multiplier field, and the bytes-per-interval value for periodic endpoints (verify against spec for field widths and the descriptor type code).</li>
     </ul>

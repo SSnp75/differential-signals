@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PIPE Interface | Differential Signals</title>
+  <meta name="description" content="PIPE interface reference: MAC-PHY partition, PIPE 3.0, 4.x, and 5.0 changes, elastic buffers, SKP-based clock compensation, and rate matching budgets.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>PIPE Interface</h1>
+    <p>The PIPE interface is the boundary between a MAC (the controller logic) and a PHY (the physical layer, including the analog circuits). It sets the signal groups, the power and rate control, and the clock domains that connect the two. For USB 3.x, the MAC-PHY boundary sits on PIPE signals, and the USB behavior is defined by the USB 3.2 Specification, Revision 1.1 (June 2022). The PIPE signal names, widths, and timing are defined in the PCI-SIG PIPE specification, revisions 3.0, 4.x, and 5.0. Items not checked against those documents are marked verify against spec.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-phy.html">&larr; Previous: USB 3.x Physical Layer (PHY)</a> | Roadmap (not yet published) | <a href="usb3-encoding.html">Next: Encoding and Symbol Framing &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#architecture">PIPE architecture</a></li>
+        <li><a href="#revisions">PIPE 3.0, 4.x, and 5.0: what changed</a></li>
+        <li><a href="#mac-phy">MAC-PHY interaction</a></li>
+        <li><a href="#elastic-buffers">Elastic buffers</a></li>
+        <li><a href="#clock-compensation">Clock compensation</a></li>
+        <li><a href="#rate-matching">Rate matching and ppm budget</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="architecture">1. PIPE architecture</h2>
+    <p>PIPE splits the controller into a MAC and a PHY, with the PCS (physical coding sublayer) placed on one side or the other depending on the implementation. The MAC handles link and transaction logic. The PHY handles serializer and deserializer, encoding and decoding in the PHY-side configuration, clock recovery, and the analog front end. The PIPE bus carries four kinds of signal:</p>
+    <ul>
+      <li><strong>Data buses:</strong> transmit and receive data, per lane, with a width set by the PIPE revision and the configuration (width: verify against spec).</li>
+      <li><strong>Control:</strong> requests from the MAC, such as power state, electrical idle, and receiver detection, and status from the PHY, such as the handshake that confirms a request is complete (signal names and handshake rules: verify against spec).</li>
+      <li><strong>Clocks:</strong> a PHY-generated parallel clock (PCLK) that clocks the data bus. Its frequency depends on the data width and the rate (values: verify against spec).</li>
+      <li><strong>Reset and status:</strong> reset lines and the status signals that report reset completion and rate changes (verify against spec).</li>
+    </ul>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 250" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">PIPE block diagram with MAC, PHY, data and control buses, and clock and reset lines</title>
+        <rect x="20" y="60" width="160" height="110" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="100" y="112" font-size="14" text-anchor="middle" fill="#0f1b2d">MAC</text>
+        <text x="100" y="132" font-size="12" text-anchor="middle" fill="#5b6676">link and transaction logic</text>
+        <rect x="460" y="60" width="160" height="110" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="540" y="112" font-size="14" text-anchor="middle" fill="#0f1b2d">PHY</text>
+        <text x="540" y="132" font-size="12" text-anchor="middle" fill="#5b6676">PCS and analog</text>
+        <line x1="180" y1="90" x2="460" y2="90" stroke="#0b5cad" stroke-width="2.5"/>
+        <text x="320" y="82" font-size="12" text-anchor="middle" fill="#0b5cad">data buses</text>
+        <line x1="180" y1="118" x2="460" y2="118" stroke="#0b5cad" stroke-width="2.5" stroke-dasharray="6 4"/>
+        <text x="320" y="110" font-size="12" text-anchor="middle" fill="#0b5cad">control and status</text>
+        <line x1="460" y1="170" x2="180" y2="170" stroke="#b45309" stroke-width="2"/>
+        <text x="320" y="164" font-size="12" text-anchor="middle" fill="#b45309">PCLK and reset</text>
+        <text x="320" y="218" font-size="12" text-anchor="middle" fill="#5b6676">Signal names and widths: verify against spec</text>
+        <text x="320" y="238" font-size="12" text-anchor="middle" fill="#5b6676">PCS placement varies by implementation</text>
+      </svg>
+      <figcaption>PIPE partition. The MAC and PHY share data, control, and clock signals over the PIPE bus. The PCS placement shown is one common split.</figcaption>
+    </figure>
+
+    <h2 id="revisions">2. PIPE 3.0, 4.x, and 5.0: what changed</h2>
+    <p>Each PIPE revision adds support for newer PCI Express rates and changes the signaling that goes with them. The table lists where each change lies. It does not list field-level changes, which need the PIPE revision documents. Every row is marked verify against spec until those documents are read.</p>
+    <table>
+      <thead>
+        <tr><th>Revision</th><th>Target generation</th><th>Area that changed</th><th>Effect on a USB 3.x design</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>PIPE 3.0</td><td>PCI Express 3.0-era rates (verify against spec)</td><td>Higher-rate signaling and encoding control (verify against spec)</td><td>Baseline for a modern MAC-PHY boundary. Confirm the USB 3.x rate and encoding it supports.</td></tr>
+        <tr><td>PIPE 4.x</td><td>PCI Express 4.0-era rates, with 4.x sub-revisions (verify against spec)</td><td>Added rate and equalization control (verify against spec)</td><td>Check the sub-revision before reading any signal or timing value.</td></tr>
+        <tr><td>PIPE 5.0</td><td>PCI Express 5.0-era rates (verify against spec)</td><td>Further rate, equalization, and power-state changes (verify against spec)</td><td>Re-check power-state and rate-change sequences against this revision.</td></tr>
+      </tbody>
+    </table>
+    <p>Revisions are not interchangeable. A signal that exists in one revision can be absent, renamed, or redefined in another. Name the revision in the design document, the verification plan, and the analyzer configuration.</p>
+
+    <h2 id="mac-phy">3. MAC-PHY interaction</h2>
+    <p>The MAC and PHY coordinate through request and status handshakes. The MAC asks for a state, and the PHY confirms when it has reached it. The MAC must wait for the confirmation before it assumes the state has changed.</p>
+    <ul>
+      <li><strong>Power states:</strong> the MAC requests a power state change, and the PHY returns a status when the change is done. The state set and the handshake are defined by the revision (verify against spec).</li>
+      <li><strong>Electrical idle and detection:</strong> the MAC uses receiver detection and electrical idle controls to check for a far-end receiver and to enter idle. The detection sequence is defined in the USB 3.2 and PIPE documents (verify against spec).</li>
+      <li><strong>Rate change:</strong> the MAC asks the PHY to change the data rate. The PHY signals completion. Rate change is a speed change, a different operation from clock compensation (section 6).</li>
+      <li><strong>Reset:</strong> both reset lines must be sequenced as the revision defines. Releasing reset before the PHY clock is stable is a common cause of failed bring-up.</li>
+    </ul>
+
+    <h2 id="elastic-buffers">4. Elastic buffers</h2>
+    <p>The receiver recovers its clock from the incoming data, but the MAC and the rest of the logic run on a local clock. An elastic buffer sits between the recovered clock domain (write side) and the local clock domain (read side) to absorb the frequency difference.</p>
+    <ul>
+      <li><strong>Write faster than read:</strong> the buffer fills. Eventually it must drop a symbol, so it removes a skip (SKP) ordered set at a point the specification allows.</li>
+      <li><strong>Write slower than read:</strong> the buffer drains. Before it underflows, it inserts an SKP ordered set.</li>
+      <li><strong>Depth:</strong> the depth is set by the implementation, not the specification. It must cover the worst-case frequency difference and the spacing of SKP points (depth value: implementation specific).</li>
+    </ul>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 260" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Elastic buffer fill level over time with one SKP removal and one SKP insertion marked</title>
+        <line x1="60" y1="220" x2="620" y2="220" stroke="#5b6676" stroke-width="1.5"/>
+        <line x1="60" y1="40" x2="60" y2="220" stroke="#5b6676" stroke-width="1.5"/>
+        <path d="M60,150 L200,85 L200,150 L330,80 L330,150 L460,210 L460,150 L620,100" fill="none" stroke="#0b5cad" stroke-width="3"/>
+        <text x="200" y="66" font-size="12" text-anchor="middle" fill="#b45309">SKP removed</text>
+        <text x="200" y="80" font-size="12" text-anchor="middle" fill="#5b6676">fill too high</text>
+        <text x="460" y="236" font-size="12" text-anchor="middle" fill="#b45309">SKP inserted</text>
+        <text x="460" y="250" font-size="12" text-anchor="middle" fill="#5b6676">fill too low</text>
+        <text x="64" y="30" font-size="13" fill="#0f1b2d">fill level</text>
+        <text x="340" y="36" font-size="12" text-anchor="middle" fill="#5b6676">time (symbols)</text>
+      </svg>
+      <figcaption>Fill level over time, illustrative shape with no scale. Removing an SKP lowers the fill when the write side runs fast. Inserting an SKP raises it when the read side runs fast.</figcaption>
+    </figure>
+
+    <h2 id="clock-compensation">5. Clock compensation</h2>
+    <p>Clock compensation uses SKP ordered sets as the only points where the elastic buffer may add or remove a symbol. The receiver must not change a frame or a packet at any other point. The SKP insertion and removal rules, the spacing of SKP ordered sets, and the minimum number of SKPs in a window are defined in the USB 3.2 specification (verify against spec).</p>
+    <ul>
+      <li><strong>Insertion and removal points:</strong> the transmitter sends SKP ordered sets at the spacing the specification sets. The receiver uses those points to correct its buffer.</li>
+      <li><strong>Frequency count:</strong> if the relative frequency offset is ε parts per million, the buffer must correct once every 10⁶ ÷ ε symbols. At an example offset of 600 ppm, that is one correction about every 1,667 symbols. The real ppm budget is in the specification (verify against spec).</li>
+      <li><strong>Spacing mismatch:</strong> if the SKP spacing is longer than the time between corrections the buffer needs, the buffer overflows or underflows. Size the buffer against the spacing, not against a rule of thumb.</li>
+    </ul>
+
+    <h2 id="rate-matching">6. Rate matching and ppm budget</h2>
+    <p>Rate matching is the term for keeping two clocks at the same average rate across a link. Each end's reference clock has a tolerance in ppm. The worst-case relative offset is the sum of the two absolute offsets. Reference clock spread-spectrum modulation adds its own offset, which the specification counts separately (verify against spec).</p>
+    <ul>
+      <li><strong>Per-side budget:</strong> each side's reference clock must stay within its ppm limit (value: verify against spec).</li>
+      <li><strong>Worst case:</strong> if each side is ±X ppm, the relative offset can be up to 2X ppm. Budget the buffer for that case.</li>
+      <li><strong>Not rate change:</strong> rate matching keeps a fixed rate in step. A rate change moves the link to a different speed. Do not mix the two when you read a timing table.</li>
+    </ul>
+
+    <h2 id="key-numbers">7. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>PIPE revisions covered</td><td>3.0, 4.x, 5.0</td><td>PCI-SIG PIPE specification (verify against spec)</td></tr>
+        <tr><td>PIPE data width per lane</td><td>verify against spec</td><td>PIPE specification, data bus definition</td></tr>
+        <tr><td>PCLK rate per USB generation</td><td>verify against spec</td><td>PIPE specification and USB 3.2 Specification Rev 1.1</td></tr>
+        <tr><td>Reference clock ppm limit per side</td><td>verify against spec</td><td>USB 3.2 Specification Rev 1.1, clock chapter</td></tr>
+        <tr><td>Worst-case relative offset</td><td>2 × per-side limit</td><td>derived: sum of two absolute offsets</td></tr>
+        <tr><td>Symbols between corrections at ε ppm</td><td>10⁶ ÷ ε</td><td>derived: one slip per 10⁶ ÷ ε symbols</td></tr>
+        <tr><td>Symbols between corrections at 600 ppm</td><td>about 1,667</td><td>derived: 10⁶ ÷ 600 (example value, verify the budget)</td></tr>
+        <tr><td>Elastic buffer depth</td><td>implementation specific</td><td>design choice, sized from the SKP spacing</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="errors">8. Common errors</h2>
+    <div class="mistake">
+      <h3>Treating PIPE revisions as interchangeable</h3>
+      <p class="why">A signal, timing value, or sequence from one revision may not exist or may differ in another. A design checked against the wrong revision can pass review and fail on silicon.</p>
+      <div class="fix"><strong>Fix:</strong> Pin the PIPE revision in the design document, the verification plan, and the analyzer decode, and cite it wherever a value is used.</div>
+    </div>
+    <div class="mistake">
+      <h3>Sizing the elastic buffer without the SKP spacing</h3>
+      <p class="why">A buffer sized only for the ppm offset can still overflow when SKP points are sparse. The buffer then has no legal place to correct the offset.</p>
+      <div class="fix"><strong>Fix:</strong> Size the buffer from the worst-case relative offset and the maximum time between SKP points in the specification (verify against spec).</div>
+    </div>
+    <div class="mistake">
+      <h3>Using PowerDown or rate-change timing from another revision</h3>
+      <p class="why">Power-state and rate-change handshakes differ across revisions. Timing taken from another revision can give a state machine that waits too little or too long.</p>
+      <div class="fix"><strong>Fix:</strong> Take every handshake and timing value from the revision you implement, and check each one against that revision's text.</div>
+    </div>
+    <div class="mistake">
+      <h3>Confusing rate change with rate matching</h3>
+      <p class="why">Both involve clocks and rates, but rate change moves the link to a new speed, and rate matching corrects a small offset at a fixed speed. A bug fix for one does not fix the other.</p>
+      <div class="fix"><strong>Fix:</strong> Name each operation separately in the design and in the test cases, and test rate change and clock compensation on their own.</div>
+    </div>
+
+    <h2 id="specs">9. Specifications cited</h2>
+    <ul>
+      <li>PIPE Specification (PCI-SIG), revisions 3.0, 4.x, and 5.0: signal groups, MAC-PHY handshakes, and PCLK (revision details and section names: verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): clock compensation and SKP rules, and reference clock tolerance (chapter names: verify against spec).</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-phy.html">&larr; Previous: USB 3.x Physical Layer (PHY)</a> | Roadmap (not yet published) | <a href="usb3-encoding.html">Next: Encoding and Symbol Framing &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the PCI-SIG PIPE specification and the USB-IF USB 3.2 specification and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

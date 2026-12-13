@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USB 3.x Physical Layer (PHY) | Differential Signals</title>
+  <meta name="description" content="USB 3.x PHY reference: 5, 10, and 20 Gb/s signaling, differential pairs, impedance, channel loss, eye diagrams, jitter, equalization, SSC, and receiver sensitivity.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>USB 3.x Physical Layer (PHY)</h1>
+    <p>The USB 3.x PHY moves each lane at 5 or 10 Gb/s over a differential pair, and the aggregate of a Gen 2x2 link reaches 20 Gb/s over two lanes. At these rates, the channel from transmitter to receiver removes much of the signal energy, so the link depends on impedance control, loss budgets, equalization, and receiver margin. The controlling document is the USB 3.2 Specification, Revision 1.1 (June 2022). Limits and chapter names not checked against that document are marked verify against spec.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-architecture.html">&larr; Previous: USB 3.x Architecture</a> | Roadmap (not yet published) | <a href="usb3-pipe.html">Next: PIPE Interface &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#rates">Signaling rates</a></li>
+        <li><a href="#differential">Differential signaling and pairs</a></li>
+        <li><a href="#impedance">Impedance control</a></li>
+        <li><a href="#loss-budget">Channel loss budget</a></li>
+        <li><a href="#il-rl">Insertion loss and return loss</a></li>
+        <li><a href="#eye">Eye diagrams and masks</a></li>
+        <li><a href="#jitter">Jitter analysis</a></li>
+        <li><a href="#equalization">Equalization</a></li>
+        <li><a href="#ssc">Spread-spectrum clocking</a></li>
+        <li><a href="#sensitivity">Receiver sensitivity and BER</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="rates">1. Signaling rates</h2>
+    <p>USB 3.x signals each lane with NRZ (two levels, one bit per unit interval). The unit interval (UI) is the time for one bit, so the rate sets the timing budget for every edge.</p>
+    <ul>
+      <li><strong>5 Gb/s (Gen 1):</strong> one lane, UI of 200 ps.</li>
+      <li><strong>10 Gb/s (Gen 2):</strong> one lane, UI of 100 ps.</li>
+      <li><strong>20 Gb/s (Gen 2x2):</strong> two lanes of 10 Gb/s each. The 20 Gb/s figure is an aggregate. Every timing and eye limit still applies per lane, with a 100 ps UI.</li>
+    </ul>
+    <p>The Nyquist frequency for NRZ is half the bit rate: 2.5 GHz at 5 Gb/s and 5 GHz at 10 Gb/s. The channel must carry usable energy at that frequency, which is why loss at Nyquist drives the budget.</p>
+
+    <h2 id="differential">2. Differential signaling and pairs</h2>
+    <p>A differential receiver reads the voltage difference between its two wires, V(+) − V(−). Noise that appears equally on both wires cancels in that difference, which is why differential pairs carry the high-rate signals. The sum of the two wires (the common mode) carries little data, but it still matters for ground noise and for the receiver's input range.</p>
+    <ul>
+      <li><strong>Transmit pair (TX+/TX−):</strong> driven by the transmitter at one end. It connects through the channel to the receive pair of the other end.</li>
+      <li><strong>Receive pair (RX+/RX−):</strong> terminates the channel at the receiver. Each direction has its own pair, so the link is full duplex.</li>
+      <li><strong>Intra-pair skew:</strong> the timing difference between the two wires of one pair. Skew converts part of the differential signal into common mode, so keep it inside the limit in the specification (verify against spec).</li>
+      <li><strong>AC coupling:</strong> series capacitors on the transmit side block DC, so the two ends can sit at different common-mode levels. Capacitor values and placement are defined in the specification (verify against spec).</li>
+    </ul>
+
+    <h2 id="impedance">3. Impedance control</h2>
+    <p>Every change in impedance along the channel reflects part of the signal back toward the transmitter. The reflection coefficient at a step from Z1 to Z2 is Γ = (Z2 − Z1) ÷ (Z2 + Z1). The SuperSpeed pair targets a differential impedance near 85 Ω (tolerance: verify against spec), so a connector or via with a different impedance produces a reflection.</p>
+    <ul>
+      <li><strong>Differential versus single-ended:</strong> differential impedance depends on the spacing between the two wires of a pair, as well as on the width of each wire and the dielectric height.</li>
+      <li><strong>Discontinuities:</strong> vias, connector pins, AC coupling capacitor pads, and stubs all change impedance. Keep each one short and symmetric in both wires of the pair.</li>
+      <li><strong>Reflection at a small mismatch:</strong> a 90 Ω section in an 85 Ω pair gives |Γ| = 5 ÷ 175, about 2.9 percent. Small steps still add up across several discontinuities.</li>
+    </ul>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 150" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Channel chain from transmitter through board, connectors, and cable to receiver</title>
+        <rect x="15" y="50" width="70" height="50" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="50" y="80" font-size="13" text-anchor="middle" fill="#0f1b2d">TX die</text>
+        <rect x="105" y="50" width="70" height="50" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="140" y="80" font-size="13" text-anchor="middle" fill="#0f1b2d">Board</text>
+        <rect x="195" y="50" width="70" height="50" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="230" y="80" font-size="13" text-anchor="middle" fill="#0f1b2d">Connector</text>
+        <rect x="285" y="50" width="70" height="50" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="320" y="80" font-size="13" text-anchor="middle" fill="#0f1b2d">Cable</text>
+        <rect x="375" y="50" width="70" height="50" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="410" y="80" font-size="13" text-anchor="middle" fill="#0f1b2d">Connector</text>
+        <rect x="465" y="50" width="70" height="50" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="500" y="80" font-size="13" text-anchor="middle" fill="#0f1b2d">Board</text>
+        <rect x="555" y="50" width="70" height="50" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="590" y="80" font-size="13" text-anchor="middle" fill="#0f1b2d">RX die</text>
+        <line x1="85" y1="75" x2="105" y2="75" stroke="#5b6676" stroke-width="2"/>
+        <line x1="175" y1="75" x2="195" y2="75" stroke="#5b6676" stroke-width="2"/>
+        <line x1="265" y1="75" x2="285" y2="75" stroke="#5b6676" stroke-width="2"/>
+        <line x1="355" y1="75" x2="375" y2="75" stroke="#5b6676" stroke-width="2"/>
+        <line x1="445" y1="75" x2="465" y2="75" stroke="#5b6676" stroke-width="2"/>
+        <line x1="535" y1="75" x2="555" y2="75" stroke="#5b6676" stroke-width="2"/>
+        <text x="320" y="132" font-size="12" text-anchor="middle" fill="#b45309">Each block adds insertion loss and reflections. The sum must stay inside the budget.</text>
+      </svg>
+      <figcaption>The channel is a chain of blocks. Insertion loss and reflections add across the chain, so each block counts toward the budget.</figcaption>
+    </figure>
+
+    <h2 id="loss-budget">4. Channel loss budget</h2>
+    <p>A channel loss budget sets the largest insertion loss the link can tolerate at a stated frequency, usually Nyquist for the rate. The total loss is the sum of the loss of each block in the chain: transmitter package and board, connectors, cable, adapters, and receiver board. The budget and the test frequency for each rate are defined in the specification (verify against spec).</p>
+    <ul>
+      <li><strong>Budget owner:</strong> the designer must allocate the budget across blocks before layout, then check each block against its allocation with measurements or simulation.</li>
+      <li><strong>Equalization offsets part of the loss.</strong> The budget still caps the loss that equalization can recover.</li>
+      <li><strong>Cable and connectors dominate at 10 Gb/s.</strong> A board that passes at 5 Gb/s can exceed the budget at 10 Gb/s with the same layout, because loss rises with frequency.</li>
+    </ul>
+
+    <h2 id="il-rl">5. Insertion loss and return loss</h2>
+    <p>Insertion loss (S21) is the ratio of output to input at each frequency, in dB. Return loss (S11) is the energy reflected back toward the source, in dB. For a reflection coefficient magnitude |Γ|, return loss is −20 log10 |Γ|. Higher return loss means less reflection. A 6 dB change in insertion loss means half the amplitude, and 3 dB means half the power.</p>
+    <ul>
+      <li><strong>Insertion loss rises with frequency.</strong> Skin-effect and dielectric losses grow with frequency, so the loss at Nyquist is much larger than at DC.</li>
+      <li><strong>Return loss shows impedance problems.</strong> A low return loss at a frequency points to a discontinuity that produces reflections at that frequency.</li>
+      <li><strong>Measure both, with the fixture removed.</strong> A fixture adds its own loss and reflections. De-embed it before comparing against the budget.</li>
+    </ul>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 270" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Sketch of insertion loss rising with frequency, with the Nyquist frequency for 10 Gb/s marked</title>
+        <line x1="60" y1="220" x2="620" y2="220" stroke="#5b6676" stroke-width="1.5"/>
+        <line x1="60" y1="20" x2="60" y2="220" stroke="#5b6676" stroke-width="1.5"/>
+        <path d="M60,210 C200,205 300,185 400,150 S540,90 620,60" fill="none" stroke="#0b5cad" stroke-width="3"/>
+        <line x1="400" y1="30" x2="400" y2="220" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="408" y="42" font-size="12" fill="#b45309">Nyquist for 10 Gb/s NRZ: 5 GHz</text>
+        <text x="340" y="250" font-size="13" text-anchor="middle" fill="#0f1b2d">frequency</text>
+        <text x="20" y="20" font-size="13" fill="#0f1b2d">loss (dB)</text>
+      </svg>
+      <figcaption>Sketch only, no scale. Loss grows with frequency, and the budget is read at the Nyquist frequency. Limit values come from the specification (verify against spec).</figcaption>
+    </figure>
+
+    <h2 id="eye">6. Eye diagrams and masks</h2>
+    <p>An eye diagram folds the waveform on the unit interval, so every bit period overlays the others. The eye opening shows the margin left for noise and timing error at the sampling point.</p>
+    <ul>
+      <li><strong>Eye height:</strong> the vertical opening at the sampling time. Noise and ISI close it.</li>
+      <li><strong>Eye width:</strong> the horizontal opening at the sampling level. Jitter closes it. For a 10 Gb/s lane, the eye width is the 100 ps UI minus the jitter that the test attributes to the link.</li>
+      <li><strong>Masks:</strong> the specification defines a mask for each rate and test point. A waveform passes when no sample enters the mask. The mask in the figure below is a generic outline for orientation. It is not the specification mask.</li>
+    </ul>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 260" role="img" aria-labelledby="figcap3">
+        <title id="figcap3">Eye diagram with eye height, eye width, and a generic mask outline</title>
+        <rect x="60" y="20" width="520" height="200" fill="none" stroke="#5b6676" stroke-width="1"/>
+        <path d="M60,120 L160,60 L480,60 L580,120 L480,180 L160,180 Z" fill="#eef5fc" stroke="#0b5cad" stroke-width="2.5"/>
+        <polygon points="200,80 440,80 500,120 440,160 200,160 140,120" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4"/>
+        <line x1="320" y1="60" x2="320" y2="180" stroke="#0b5cad" stroke-width="1.5"/>
+        <text x="330" y="124" font-size="12" fill="#0b5cad">eye height</text>
+        <line x1="160" y1="205" x2="480" y2="205" stroke="#0b5cad" stroke-width="1.5"/>
+        <text x="320" y="224" font-size="12" text-anchor="middle" fill="#0b5cad">eye width (one UI minus jitter)</text>
+        <text x="320" y="248" font-size="12" text-anchor="middle" fill="#b45309">Dashed outline: generic mask for orientation only, not the specification mask</text>
+      </svg>
+      <figcaption>Eye diagram anatomy. The dashed outline is a generic shape. Compare the measured eye with the specification mask for the rate.</figcaption>
+    </figure>
+
+    <h2 id="jitter">7. Jitter analysis</h2>
+    <p>Jitter is the timing deviation of an edge from its ideal position. Separate it into parts, because each part has a different cause and a different fix.</p>
+    <ul>
+      <li><strong>Random jitter (RJ):</strong> unbounded, usually Gaussian. It comes from thermal and shot noise in the circuits.</li>
+      <li><strong>Deterministic jitter (DJ):</strong> bounded and repeatable. It includes data-dependent jitter from ISI, periodic jitter from supplies and clocks, and duty-cycle distortion.</li>
+      <li><strong>Total jitter at a BER:</strong> for Gaussian RJ, the total jitter at a target BER is DJ plus a multiple of RJ. At BER 1e-12 the two-sided multiple is about 14.07 (from the Gaussian Q-factor). The method the specification uses is defined in its jitter chapter (verify against spec).</li>
+      <li><strong>Spread-spectrum modulation:</strong> the clock modulation is deterministic, low frequency, and tracked by clock recovery. Count it according to the specification's method, not as random jitter (see section 9).</li>
+    </ul>
+    <p>Measure jitter as time interval error (TIE) against a recovered clock, then split the result into RJ and DJ. The recovered clock and the filter bandwidth change the result, so use the method the procedure specifies.</p>
+
+    <h2 id="equalization">8. Equalization</h2>
+    <p>Equalization compensates for channel loss at the transmitter, the receiver, or both.</p>
+    <ul>
+      <li><strong>Transmitter FIR (de-emphasis):</strong> the transmitter weights the current bit and its neighbors, with pre-cursor, main, and post-cursor taps. Boosting the transitions offsets the high-frequency loss. The tap ranges and their setting method are defined in the specification (verify against spec).</li>
+      <li><strong>Receiver equalization:</strong> the receiver applies a continuous-time linear equalizer (CTLE) and may apply a decision feedback equalizer (DFE). The receiver design sets how much loss it can recover.</li>
+      <li><strong>Training:</strong> the two ends exchange training sequences and set their equalization during link training. A link trained with the wrong equalization can pass at one measurement and fail at another.</li>
+    </ul>
+    <p>Equalization does not add margin for free. Over-equalizing shrinks the eye at the receiver and adds its own jitter, so judge the final eye, not the tap settings alone.</p>
+
+    <h2 id="ssc">9. Spread-spectrum clocking</h2>
+    <p>Spread-spectrum clocking (SSC) slowly sweeps the clock frequency within a small range, which spreads the clock energy across a band and lowers the peak emissions. The modulation profile is typically triangular and downward from the nominal frequency. The depth, the modulation frequency, and the profile are defined in the specification (verify against spec).</p>
+    <p>SSC shows up in jitter results. The sweep is low frequency and the receiver's clock recovery tracks it, so the effect on the eye depends on the measurement method. Analysis that ignores SSC can attribute the modulation to random or deterministic jitter.</p>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 240" role="img" aria-labelledby="figcap4">
+        <title id="figcap4">Triangular spread-spectrum clock profile, downward from nominal frequency, shown over time</title>
+        <line x1="60" y1="200" x2="620" y2="200" stroke="#5b6676" stroke-width="1.5"/>
+        <line x1="60" y1="20" x2="60" y2="200" stroke="#5b6676" stroke-width="1.5"/>
+        <line x1="60" y1="60" x2="620" y2="60" stroke="#5b6676" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text x="612" y="52" font-size="12" text-anchor="end" fill="#5b6676">nominal</text>
+        <path d="M60,60 L200,180 L340,60 L480,180 L620,60" fill="none" stroke="#0b5cad" stroke-width="3"/>
+        <line x1="60" y1="222" x2="340" y2="222" stroke="#b45309" stroke-width="2"/>
+        <text x="200" y="238" font-size="12" text-anchor="middle" fill="#b45309">one modulation period (verify against spec)</text>
+        <text x="30" y="130" font-size="12" fill="#0f1b2d">f</text>
+        <text x="340" y="16" font-size="12" text-anchor="middle" fill="#0f1b2d">clock frequency over time, illustrative profile</text>
+      </svg>
+      <figcaption>Illustrative SSC profile. The sweep is drawn for shape only, with no depth or period values. Use the specification for both.</figcaption>
+    </figure>
+
+    <h2 id="sensitivity">10. Receiver sensitivity and BER</h2>
+    <p>Receiver sensitivity is the smallest eye the receiver still meets its bit error ratio (BER) target on. Test it with a stressed eye: a signal with the specified amount of jitter, noise, and channel loss, and the minimum amplitude the specification allows. The receiver passes when the error count stays within the BER target over the test duration.</p>
+    <ul>
+      <li><strong>Stress is part of the test.</strong> A receiver that passes on a clean signal can still fail once the stress is applied.</li>
+      <li><strong>BER target and test duration</strong> are set by the specification and the test procedure (verify against spec).</li>
+      <li><strong>Margin is not the same as passing.</strong> A receiver that passes with almost no margin on a bench can fail under the production channel.</li>
+    </ul>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      A probe on a live connector shows the fixture and the board together. That result is useful for debugging but is not a compliance result. Use the compliance fixture and the procedure in the specification for pass or fail.
+    </div>
+
+    <h2 id="key-numbers">11. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Unit interval, 5 Gb/s</td><td>200 ps</td><td>derived: 1 ÷ 5 Gb/s</td></tr>
+        <tr><td>Unit interval, 10 Gb/s</td><td>100 ps</td><td>derived: 1 ÷ 10 Gb/s</td></tr>
+        <tr><td>NRZ Nyquist frequency, 5 Gb/s</td><td>2.5 GHz</td><td>derived: bit rate ÷ 2</td></tr>
+        <tr><td>NRZ Nyquist frequency, 10 Gb/s</td><td>5 GHz</td><td>derived: bit rate ÷ 2</td></tr>
+        <tr><td>Differential impedance target</td><td>85 Ω, ±10 percent</td><td>USB 3.2 Specification Rev 1.1, transmitter and receiver chapters (verify against spec)</td></tr>
+        <tr><td>Reflection, 90 Ω step into 85 Ω</td><td>about 2.9 percent</td><td>derived: (90 − 85) ÷ (90 + 85)</td></tr>
+        <tr><td>Return loss at |Γ| = 2.9 percent</td><td>about 30.9 dB</td><td>derived: −20 log10(0.0286)</td></tr>
+        <tr><td>Eye width example, 10 Gb/s, 20 ps jitter</td><td>80 ps</td><td>derived: 100 ps − 20 ps (example only, not a limit)</td></tr>
+        <tr><td>Total jitter multiplier at BER 1e-12</td><td>about 14.07 × RJ</td><td>derived: two-sided Gaussian Q at 1e-12; method verify against spec</td></tr>
+        <tr><td>AC coupling capacitor range</td><td>verify against spec</td><td>USB 3.2 Specification Rev 1.1, transmitter chapter</td></tr>
+        <tr><td>SSC depth and modulation frequency</td><td>verify against spec</td><td>USB 3.2 Specification Rev 1.1, clock chapter</td></tr>
+        <tr><td>Receiver BER target</td><td>verify against spec</td><td>USB 3.2 Specification Rev 1.1, receiver chapter</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="errors">12. Common errors</h2>
+    <div class="mistake">
+      <h3>Applying the aggregate rate to a Gen 2x2 eye</h3>
+      <p class="why">The 20 Gb/s figure combines two lanes. Using it as the bit rate gives a 50 ps unit interval, which is wrong for either lane, and the eye and jitter limits will not match the measurement.</p>
+      <div class="fix"><strong>Fix:</strong> Use the 10 Gb/s per-lane rate and its 100 ps UI for every eye and jitter result. Use the 20 Gb/s figure only for throughput.</div>
+    </div>
+    <div class="mistake">
+      <h3>Judging the eye against a generic mask</h3>
+      <p class="why">A generic outline looks like a mask but has different limits. A waveform can pass the outline and still fail the specification mask.</p>
+      <div class="fix"><strong>Fix:</strong> Load the specification mask for the rate and test point into the analysis, and report the margin to it.</div>
+    </div>
+    <div class="mistake">
+      <h3>Ignoring SSC in jitter analysis</h3>
+      <p class="why">The deliberate clock sweep appears as extra low-frequency jitter. A healthy link can look marginal, or a real problem can be hidden inside the modulation.</p>
+      <div class="fix"><strong>Fix:</strong> Use SSC-aware clock recovery and the jitter method in the specification, and state in the report whether SSC was enabled.</div>
+    </div>
+    <div class="mistake">
+      <h3>Measuring the eye on a bench without fixture de-embedding</h3>
+      <p class="why">The fixture, the cable, and the probe add loss and reflections. The measured eye reflects the test setup as much as the device.</p>
+      <div class="fix"><strong>Fix:</strong> De-embed the fixture with its calibrated model, following the procedure, and record the fixture and cable used.</div>
+    </div>
+
+    <h2 id="specs">13. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): transmitter and receiver electrical chapters, clock and SSC chapter, and jitter method (chapter names: verify against spec).</li>
+      <li>USB Type-C Cable and Connector Specification, Release 2.5: connector and cable loss allocation (verify against spec).</li>
+      <li>USB 3.x compliance test procedures listed by USB-IF (USB3CV), for eye mask and jitter test setup (names and revisions: verify against spec).</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-architecture.html">&larr; Previous: USB 3.x Architecture</a> | Roadmap (not yet published) | <a href="usb3-pipe.html">Next: PIPE Interface &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

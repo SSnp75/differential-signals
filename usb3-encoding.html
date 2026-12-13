@@ -137,9 +137,9 @@
         <line x1="48" y1="58" x2="48" y2="40" stroke="#b45309" stroke-width="1.5"/>
         <text x="40" y="34" font-size="12" fill="#b45309">header field, width verify against spec</text>
         <line x1="40" y1="130" x2="600" y2="130" stroke="#5b6676" stroke-width="1.5"/>
-        <text x="320" y="148" font-size="12" text-anchor="middle" fill="#5b6676">132 line bits per block, drawn to scale; header width exaggerated for legibility</text>
+        <text x="320" y="148" font-size="12" text-anchor="middle" fill="#5b6676">132 line bits per block, drawn to scale; header drawn at the 4-bit overhead in the text (width verify against spec)</text>
       </svg>
-      <figcaption>One 132-bit block. The header is drawn wider than its true size so the label fits. The payload is 128 bits.</figcaption>
+      <figcaption>One 132-bit block. The header is drawn at the 4-bit overhead the text uses, and its width is verify against spec. The payload is 128 bits.</figcaption>
     </figure>
 
     <h2 id="scrambler">3. Scrambler</h2>
@@ -229,7 +229,7 @@
     <h2 id="errors">8. Common errors</h2>
     <div class="mistake">
       <h3>Computing throughput with the wrong encoding overhead</h3>
-      <p class="why">Using 8b/10b overhead for a Gen 2 link, or the reverse, gives a throughput estimate that is off by about 17 percent.</p>
+      <p class="why">Using 8b/10b overhead on a Gen 2 link gives an estimate about 17 percent low. Using 128b/132b overhead on a Gen 1 link gives one about 21 percent high.</p>
       <div class="fix"><strong>Fix:</strong> Use 80 percent for 8b/10b and 96.97 percent for 128b/132b, then subtract packet and protocol overhead.</div>
     </div>
     <div class="mistake">

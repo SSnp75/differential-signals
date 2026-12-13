@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Protocol Layer Packets | Differential Signals</title>
+  <meta name="description" content="USB 3.x protocol layer packets: Transaction Packet, Data Packet and payload, Header Packet, Isochronous Timestamp Packet, routing, sequence numbers, retry, and acknowledgment.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <h1>Protocol Layer Packets</h1>
+    <p>The USB 3.x protocol layer defines the packets that carry transactions between host and device: Transaction Packets (TP), Data Packets (DP) built from a Header Packet (HP) and a Data Packet Payload (DPP), Isochronous Timestamp Packets (ITP), and the sequence and acknowledgment rules that make delivery reliable. This page is reference material based on the USB 3.2 Specification, Revision 1.1 (June 2022), protocol layer chapter (verify against spec for the chapter number and title). Field widths, encodings, and timers not checked against that document are marked verify against spec.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-link-layer.html">&larr; Previous: Link Layer</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-device-framework.html">Next: Device Framework and Enumeration &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#packet-types">1. Packet types overview</a></li>
+        <li><a href="#tp">2. Transaction Packet (TP)</a></li>
+        <li><a href="#hp">3. Header Packet (HP)</a></li>
+        <li><a href="#dp">4. Data Packet and payload</a></li>
+        <li><a href="#itp">5. Isochronous Timestamp Packet (ITP)</a></li>
+        <li><a href="#routing">6. Packet routing</a></li>
+        <li><a href="#sequence">7. Sequence numbers</a></li>
+        <li><a href="#retry">8. Retry and acknowledgment handling</a></li>
+        <li><a href="#key-numbers">9. Key numbers</a></li>
+        <li><a href="#common-errors">10. Common errors</a></li>
+        <li><a href="#specs">11. Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="packet-types">1. Packet types overview</h2>
+    <p>Protocol packets are the units the host and device exchange once the link is in the U0 state (verify against spec for the state name and entry rules). Each packet has a type field that tells the receiver which header layout to decode. Four packet forms matter for protocol work:</p>
+    <ul>
+      <li><strong>Transaction Packet (TP):</strong> a short packet that carries transaction-level signaling, such as endpoint readiness and acknowledgment information. It has no payload.</li>
+      <li><strong>Header Packet (HP):</strong> the fixed-length header that starts a Data Packet. It carries the routing, endpoint, and sequence fields for that packet.</li>
+      <li><strong>Data Packet (DP):</strong> an HP followed by a Data Packet Payload and a payload CRC. Bulk, interrupt, and isochronous data move in DPs.</li>
+      <li><strong>Isochronous Timestamp Packet (ITP):</strong> a short periodic packet from the host that gives devices a shared timing reference for isochronous scheduling.</li>
+    </ul>
+    <p>Link management packets (LMPs) also exist. They belong to the link layer and are covered on the <a href="usb3-link-layer.html">Link Layer</a> page, not here. Do not decode an LMP with the protocol-packet field map.</p>
+
+    <h2 id="tp">2. Transaction Packet (TP)</h2>
+    <p>A TP carries the handshake-level information of a transaction. The two TP uses that matter most for reading traces are the acknowledgment TP, which reports which sequence numbers the receiver accepted, and the endpoint-ready TP, which tells the other end that a buffer is available. The exact list of TP subtypes and their codes is in the protocol layer chapter (verify against spec).</p>
+    <ul>
+      <li><strong>Packet type field:</strong> identifies the TP subtype. Decode the subtype before reading any other TP field (verify against spec for field position and width).</li>
+      <li><strong>Route string and device address:</strong> a TP also carries routing information so that it reaches the correct device through any hubs (verify against spec for field layout).</li>
+      <li><strong>Flow control values:</strong> a TP can report buffer or sequence status back to the sender, which the sender uses before it transmits more DPs (verify against spec).</li>
+      <li><strong>CRC:</strong> a TP carries a CRC over its header. The CRC type and coverage are verify against spec.</li>
+    </ul>
+    <p>A TP is short, so a single bit error in its type field changes its meaning completely. A trace decoder that reads a TP as a DP header will report false routing and sequence errors.</p>
+
+    <h2 id="hp">3. Header Packet (HP)</h2>
+    <p>The HP is the fixed-length header at the front of every DP. The receiver checks the HP CRC before it trusts any field in it. Field positions below are a map of what the HP carries, not a bit-level layout. Use the spec for bit positions (verify against spec).</p>
+    <ul>
+      <li><strong>Header length:</strong> the HP is a fixed 16-byte structure, including its CRC (verify against spec).</li>
+      <li><strong>Header CRC:</strong> a 16-bit CRC covers the HP so that a corrupted route or endpoint field is caught before it causes a misdelivery (verify against spec for polynomial and coverage).</li>
+      <li><strong>Route string:</strong> the routing path from the host to the device, carried one hub tier at a time (see section 6).</li>
+      <li><strong>Device address and endpoint number:</strong> identify the target function and endpoint within the device.</li>
+      <li><strong>Sequence number:</strong> identifies this DP so the receiver can detect loss, duplication, and order errors (see section 7).</li>
+      <li><strong>Packet-specific fields:</strong> carry the DP type and, for stream transfers, the stream identifier (verify against spec).</li>
+    </ul>
+    <p>The HP is not the whole DP. A DP is HP plus DPP plus payload CRC. Counting only the HP as "the packet" undercounts the bytes on the wire by the full payload length.</p>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 170" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Data Packet layout: Header Packet, Data Packet Payload, and payload CRC</title>
+        <rect x="30" y="50" width="110" height="60" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="85" y="76" font-size="13" text-anchor="middle" fill="#0f1b2d">Header Packet</text>
+        <text x="85" y="94" font-size="12" text-anchor="middle" fill="#5b6676">HP, fixed length</text>
+        <rect x="140" y="50" width="390" height="60" fill="#ffffff" stroke="#0b5cad" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="335" y="76" font-size="13" text-anchor="middle" fill="#0f1b2d">Data Packet Payload (DPP)</text>
+        <text x="335" y="94" font-size="12" text-anchor="middle" fill="#5b6676">variable length, up to the maximum DP size</text>
+        <rect x="530" y="50" width="80" height="60" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="570" y="76" font-size="13" text-anchor="middle" fill="#0f1b2d">Payload</text>
+        <text x="570" y="94" font-size="13" text-anchor="middle" fill="#0f1b2d">CRC</text>
+        <text x="30" y="36" font-size="12" fill="#5b6676">Start of DP</text>
+        <text x="610" y="36" font-size="12" text-anchor="end" fill="#5b6676">End of DP</text>
+        <text x="320" y="150" font-size="12" text-anchor="middle" fill="#5b6676">Not to scale. Field sizes and the CRC type are verify against spec.</text>
+      </svg>
+      <figcaption>A Data Packet is a fixed-length header, a variable-length payload, and a payload CRC. Only the payload length changes from one packet to the next.</figcaption>
+    </figure>
+
+    <h2 id="dp">4. Data Packet and payload</h2>
+    <p>The DPP carries the application bytes of a bulk, interrupt, or isochronous transfer. The maximum payload per DP and the alignment rule are set by the protocol layer chapter, not by the endpoint descriptor alone.</p>
+    <ul>
+      <li><strong>Maximum DPP size:</strong> 1024 bytes per DP for SuperSpeed (verify against spec). A transfer larger than this is split across several DPs.</li>
+      <li><strong>Payload CRC:</strong> a 32-bit CRC covers the DPP (verify against spec for polynomial and coverage). It is separate from the HP CRC, so a payload error and a header error produce different failures.</li>
+      <li><strong>Zero-length DP:</strong> a DP can carry no payload bytes. Its use is defined per transfer type (verify against spec).</li>
+      <li><strong>Alignment:</strong> the DPP is padded or sized to the alignment rule in the spec (verify against spec). A trace decoder that assumes byte alignment where the spec requires dword alignment will split the CRC at the wrong byte.</li>
+    </ul>
+    <p>The payload CRC covers only the DPP. A CRC error on the payload leaves the header valid, so the receiver can still identify the packet and request a retry for that sequence number.</p>
+
+    <h2 id="itp">5. Isochronous Timestamp Packet (ITP)</h2>
+    <p>The ITP is a short packet the host sends periodically on a SuperSpeed link. Its purpose is to give every device on the link the same time reference, so that isochronous endpoints can schedule their DPs against a common clock. Devices use the ITP timing to align their service intervals with the host frame. Without it, each device would drift against the host.</p>
+    <ul>
+      <li><strong>Interval:</strong> the ITP is sent once per fixed bus interval, with a nominal spacing of 125 microseconds (verify against spec). Check the unit before you compare it to a trace timestamp, because a 1 ms frame and a 125 microsecond interval differ by a factor of eight.</li>
+      <li><strong>Timestamp field:</strong> carries the bus time at the host. The field width and resolution are verify against spec.</li>
+      <li><strong>Relation to isochronous service:</strong> the ITP sets timing; the isochronous transfer rules in <a href="usb-transfers.html">USB Transfers</a> decide which DP goes in which interval.</li>
+    </ul>
+
+    <h2 id="routing">6. Packet routing</h2>
+    <p>A SuperSpeed host reaches a device through zero or more hubs. Each packet carries a route string that tells each hub which downstream port to use. The route string is in the HP, so a hub can forward a packet after it checks the HP CRC.</p>
+    <ul>
+      <li><strong>Route string:</strong> a packed field with one entry per hub tier. The hub at each tier reads its own entry and forwards the packet on the matching port (verify against spec for entry width and the number of tiers).</li>
+      <li><strong>Consumption:</strong> the hub consumes its entry before forwarding, so the device sees only the entries for its own path (verify against spec).</li>
+      <li><strong>Device address:</strong> after routing, the device checks the device address and endpoint number in the HP to accept or ignore the DP.</li>
+      <li><strong>Downstream path:</strong> the host-to-device direction uses the route string. The return path for ACK TPs and device-to-host DPs uses the same route information in reverse (verify against spec).</li>
+    </ul>
+    <p>Routing errors often look like device failures. A wrong route string sends the DP to a port with no device, and the host sees a timeout instead of a route error.</p>
+
+    <h2 id="sequence">7. Sequence numbers</h2>
+    <p>Each DP on a given endpoint carries a sequence number. The receiver uses it to detect a missing DP, a duplicate, or a DP that arrives out of order. The sequence number is the basis of the retry protocol in section 8.</p>
+    <ul>
+      <li><strong>Field width:</strong> the sequence number field is small, so it wraps. A 5-bit field gives 32 distinct values (verify against spec for width).</li>
+      <li><strong>Expected value:</strong> the receiver keeps the next expected sequence number per endpoint. A DP with that value is accepted. A DP with another value triggers the error path.</li>
+      <li><strong>Wrap arithmetic:</strong> comparisons use modulo arithmetic on the field width, not plain integer comparison (verify against spec for the window rule).</li>
+      <li><strong>Window size:</strong> the number of unacknowledged DPs the sender may have outstanding is limited by the spec (verify against spec for the limit).</li>
+    </ul>
+
+    <h2 id="retry">8. Retry and acknowledgment handling</h2>
+    <p>The receiver confirms accepted DPs with an acknowledgment TP that names the last good sequence number. The sender keeps each DP until it has been acknowledged. When the sender sees no acknowledgment in time, or the receiver reports an error, the sender retransmits from the first unacknowledged sequence number.</p>
+    <ol class="steps">
+      <li class="step"><h3>Send the DP</h3><p>The host sends a DP with the next sequence number for the endpoint. The sender keeps a copy until acknowledged.</p></li>
+      <li class="step"><h3>Receiver checks the HP and payload</h3><p>The receiver checks the HP CRC, then the sequence number, then the payload CRC. A failed check or a wrong sequence number triggers the error path.</p></li>
+      <li class="step"><h3>Acknowledge accepted DPs</h3><p>On success, the receiver returns an acknowledgment TP that carries the accepted sequence number.</p></li>
+      <li class="step"><h3>Retry on missing or failed acknowledgment</h3><p>On timeout or a negative response, the sender retransmits from the first unacknowledged DP. Timeout length and retry count are verify against spec.</p></li>
+    </ol>
+    <figure class="figure">
+      <svg viewBox="0 0 640 300" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Sequence diagram: DP sent, acknowledged, then a DP lost and retried</title>
+        <line x1="120" y1="40" x2="120" y2="280" stroke="#0f1b2d" stroke-width="2"/>
+        <line x1="520" y1="40" x2="520" y2="280" stroke="#0f1b2d" stroke-width="2"/>
+        <text x="120" y="28" font-size="14" text-anchor="middle" fill="#0f1b2d">Host (sender)</text>
+        <text x="520" y="28" font-size="14" text-anchor="middle" fill="#0f1b2d">Device (receiver)</text>
+        <line x1="120" y1="70" x2="520" y2="70" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="520,70 508,64 508,76" fill="#0b5cad"/>
+        <text x="320" y="62" font-size="12" text-anchor="middle" fill="#0b5cad">DP, sequence 4</text>
+        <line x1="520" y1="105" x2="120" y2="105" stroke="#b45309" stroke-width="2"/>
+        <polygon points="120,105 132,99 132,111" fill="#b45309"/>
+        <text x="320" y="97" font-size="12" text-anchor="middle" fill="#b45309">ACK TP, accepted 4</text>
+        <line x1="120" y1="145" x2="400" y2="145" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="400,145 388,139 388,151" fill="#0b5cad"/>
+        <text x="260" y="137" font-size="12" text-anchor="middle" fill="#0b5cad">DP, sequence 5</text>
+        <line x1="420" y1="145" x2="520" y2="145" stroke="#5b6676" stroke-width="2" stroke-dasharray="4 4"/>
+        <text x="470" y="170" font-size="12" text-anchor="middle" fill="#5b6676">lost or corrupt</text>
+        <text x="320" y="198" font-size="12" text-anchor="middle" fill="#5b6676">no ACK TP before timeout (verify against spec)</text>
+        <line x1="120" y1="230" x2="520" y2="230" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="520,230 508,224 508,236" fill="#0b5cad"/>
+        <text x="320" y="222" font-size="12" text-anchor="middle" fill="#0b5cad">DP retry, sequence 5</text>
+        <line x1="520" y1="265" x2="120" y2="265" stroke="#b45309" stroke-width="2"/>
+        <polygon points="120,265 132,259 132,271" fill="#b45309"/>
+        <text x="320" y="257" font-size="12" text-anchor="middle" fill="#b45309">ACK TP, accepted 5</text>
+      </svg>
+      <figcaption>A DP is acknowledged by sequence number. Sequence 5 is lost, so the host retransmits it after the timeout and the device acknowledges it.</figcaption>
+    </figure>
+
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      A DP with no matching ACK TP in a trace does not prove the DP was lost. The ACK can arrive late, sit behind other traffic, or appear in the other direction. Match sequence numbers and the route before you label a retry.
+    </div>
+
+    <h2 id="key-numbers">9. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Header Packet length</td><td>16 bytes, including CRC</td><td>verify against spec</td></tr>
+        <tr><td>Header CRC</td><td>16-bit</td><td>verify against spec</td></tr>
+        <tr><td>Maximum DPP size, SuperSpeed</td><td>1024 bytes</td><td>verify against spec</td></tr>
+        <tr><td>Payload CRC</td><td>32-bit, covers DPP</td><td>verify against spec</td></tr>
+        <tr><td>Sequence number width</td><td>5 bits, 32 values, wraps</td><td>verify against spec</td></tr>
+        <tr><td>ITP nominal interval</td><td>125 microseconds</td><td>verify against spec</td></tr>
+        <tr><td>Hub tier limit for route string</td><td>Set by the spec</td><td>verify against spec</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">10. Common errors</h2>
+    <div class="mistake">
+      <h3>Decoding a TP with the HP field map</h3>
+      <p class="why">A TP and an HP have different layouts. The wrong map gives a false route, a false endpoint, and a false sequence error.</p>
+      <div class="fix"><strong>Fix:</strong> Read the packet type first, then select the matching field map from the spec.</div>
+    </div>
+    <div class="mistake">
+      <h3>Reading the ITP interval in the wrong unit</h3>
+      <p class="why">A trace timestamp in milliseconds compared against a 125 microsecond interval gives an error of a factor of eight.</p>
+      <div class="fix"><strong>Fix:</strong> Convert every timestamp to one unit before you compare intervals. Check the trace tool's time base.</div>
+    </div>
+    <div class="mistake">
+      <h3>Missing the sequence number wrap</h3>
+      <p class="why">Plain integer comparison treats the value after the wrap as a jump backward, so a correct DP is reported as out of order.</p>
+      <div class="fix"><strong>Fix:</strong> Compare sequence numbers modulo the field width, as the spec defines.</div>
+    </div>
+    <div class="mistake">
+      <h3>Counting only the header as the packet size</h3>
+      <p class="why">Bus utilization and timing calculations that use the 16-byte header alone miss the payload, which is most of the packet.</p>
+      <div class="fix"><strong>Fix:</strong> Count HP, DPP, and payload CRC together for any throughput or timing number.</div>
+    </div>
+
+    <h2 id="specs">11. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022), protocol layer chapter: packet formats, Header Packet, Data Packet, and Transaction Packet (verify against spec for chapter number and title).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022), link layer chapter: sequence number, acknowledgment, and retry rules (verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022), isochronous and timing chapters: Isochronous Timestamp Packet and bus interval (verify against spec).</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-link-layer.html">&larr; Previous: Link Layer</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-device-framework.html">Next: Device Framework and Enumeration &rarr;</a></p>
+    </nav>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+<script src="assets/script.js"></script>
+</body>
+</html>

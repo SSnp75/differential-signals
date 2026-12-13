@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Device Framework and Enumeration | Differential Signals</title>
+  <meta name="description" content="USB device framework reference: enumeration steps, device, configuration, interface, and endpoint descriptors, endpoint companions, the Binary Object Store, and the SuperSpeed device capability.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <h1>Device Framework and Enumeration</h1>
+    <p>The device framework is the set of descriptors that a USB device presents so the host can learn what the device is, how it is configured, and how each endpoint should be used. Enumeration is the host procedure that reads those descriptors and assigns the device an address. This page describes the descriptor tree and the enumeration sequence for USB 2.0 and SuperSpeed devices. The base rules are in the USB 2.0 Specification, Revision 2.0, chapter 9 (verify against spec for chapter number), and the SuperSpeed additions are in the USB 3.2 Specification, Revision 1.1 (June 2022), descriptor chapter (verify against spec). Field sizes and values not checked against those documents are marked verify against spec.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-protocol.html">&larr; Previous: Protocol Layer Packets</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-transfers.html">Next: USB Transfers &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#enumeration">1. Enumeration process</a></li>
+        <li><a href="#device-descriptor">2. Device descriptor</a></li>
+        <li><a href="#configuration-descriptor">3. Configuration descriptor</a></li>
+        <li><a href="#interface-descriptor">4. Interface descriptor</a></li>
+        <li><a href="#endpoint-descriptor">5. Endpoint descriptor and endpoint companion</a></li>
+        <li><a href="#bos">6. Binary Object Store (BOS)</a></li>
+        <li><a href="#ss-capability">7. SuperSpeed device capability</a></li>
+        <li><a href="#key-numbers">8. Key numbers</a></li>
+        <li><a href="#common-errors">9. Common errors</a></li>
+        <li><a href="#specs">10. Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="enumeration">1. Enumeration process</h2>
+    <p>Enumeration starts after the link reaches a working state. The host then talks to the device at the default address, learns its identity, gives it a unique address, and reads the rest of the descriptors. Each step is a control transfer on the default control endpoint (see <a href="usb-transfers.html">USB Transfers</a>).</p>
+    <ol class="steps">
+      <li class="step"><h3>Attach and reset</h3><p>The host detects the device and resets the port. After reset the device answers at address 0. Reset timing is verify against spec.</p></li>
+      <li class="step"><h3>Read the start of the device descriptor</h3><p>The host requests the first bytes of the device descriptor. On USB 2.0 this short read reveals the maximum packet size for endpoint 0, so the host can size later control transfers. SuperSpeed devices use a fixed endpoint 0 packet size (verify against spec).</p></li>
+      <li class="step"><h3>Set the address</h3><p>The host assigns a unique address with a Set Address request. The device uses that address for all later traffic.</p></li>
+      <li class="step"><h3>Read the full device descriptor</h3><p>The host reads the complete 18-byte device descriptor, then the configuration descriptors. On SuperSpeed devices it also reads the BOS (section 6).</p></li>
+      <li class="step"><h3>Read configurations and select one</h3><p>The host reads each configuration descriptor in one request, using the total length field. It then sends Set Configuration to activate one. Drivers bind to the interfaces that the configuration exposes.</p></li>
+    </ol>
+    <figure class="figure">
+      <svg viewBox="0 0 640 330" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Enumeration sequence between host and device</title>
+        <line x1="110" y1="40" x2="110" y2="310" stroke="#0f1b2d" stroke-width="2"/>
+        <line x1="530" y1="40" x2="530" y2="310" stroke="#0f1b2d" stroke-width="2"/>
+        <text x="110" y="28" font-size="14" text-anchor="middle" fill="#0f1b2d">Host</text>
+        <text x="530" y="28" font-size="14" text-anchor="middle" fill="#0f1b2d">Device (address 0)</text>
+        <line x1="110" y1="70" x2="530" y2="70" stroke="#5b6676" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="320" y="62" font-size="12" text-anchor="middle" fill="#5b6676">attach, then port reset</text>
+        <line x1="110" y1="110" x2="530" y2="110" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="530,110 518,104 518,116" fill="#0b5cad"/>
+        <text x="320" y="102" font-size="12" text-anchor="middle" fill="#0b5cad">Get Descriptor (device, short read)</text>
+        <line x1="530" y1="145" x2="110" y2="145" stroke="#b45309" stroke-width="2"/>
+        <polygon points="110,145 122,139 122,151" fill="#b45309"/>
+        <text x="320" y="137" font-size="12" text-anchor="middle" fill="#b45309">first bytes of device descriptor</text>
+        <line x1="110" y1="180" x2="530" y2="180" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="530,180 518,174 518,186" fill="#0b5cad"/>
+        <text x="320" y="172" font-size="12" text-anchor="middle" fill="#0b5cad">Set Address (new address)</text>
+        <line x1="110" y1="215" x2="530" y2="215" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="530,215 518,209 518,221" fill="#0b5cad"/>
+        <text x="320" y="207" font-size="12" text-anchor="middle" fill="#0b5cad">Get Descriptor (device, full; BOS; configuration)</text>
+        <line x1="110" y1="250" x2="530" y2="250" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="530,250 518,244 518,256" fill="#0b5cad"/>
+        <text x="320" y="242" font-size="12" text-anchor="middle" fill="#0b5cad">Set Configuration (selected value)</text>
+        <text x="320" y="296" font-size="12" text-anchor="middle" fill="#5b6676">Sequence is simplified. Request order and retries are verify against spec.</text>
+      </svg>
+      <figcaption>Enumeration moves the device from the default address to an assigned address, then reads its descriptors and selects a configuration.</figcaption>
+    </figure>
+
+    <h2 id="device-descriptor">2. Device descriptor</h2>
+    <p>The device descriptor is the root of the tree. It is 18 bytes long and identifies the device as a whole. Its fields are listed here by purpose. The byte offsets and value encodings are verify against spec.</p>
+    <ul>
+      <li><strong>Specification release (bcdUSB):</strong> the USB release the device claims to support. SuperSpeed devices report a 3.x value here (verify against spec for the exact values).</li>
+      <li><strong>Class, subclass, and protocol:</strong> device-level class codes. A value of zero usually means the class is defined per interface.</li>
+      <li><strong>Max packet size for endpoint 0:</strong> the control endpoint packet size. SuperSpeed uses a fixed value (verify against spec).</li>
+      <li><strong>Vendor and product IDs, device release:</strong> identify the vendor, product, and firmware revision used for driver matching.</li>
+      <li><strong>String indexes:</strong> point to optional string descriptors for manufacturer, product, and serial number.</li>
+      <li><strong>Configuration count:</strong> the number of configurations the device offers. Most devices offer one.</li>
+    </ul>
+
+    <h2 id="configuration-descriptor">3. Configuration descriptor</h2>
+    <p>A configuration descriptor is 9 bytes long and heads a block of subordinate descriptors: interfaces, their endpoints, and any class-specific descriptors. The host reads the whole block in one request. The total length field, <code>wTotalLength</code>, gives the size of that block, so the host knows when to stop reading.</p>
+    <ul>
+      <li><strong>Total length:</strong> covers the configuration descriptor and every descriptor after it that belongs to the configuration. A wrong value truncates the block or makes the host read into the next descriptor (verify against spec).</li>
+      <li><strong>Interface count:</strong> the number of interfaces in this configuration.</li>
+      <li><strong>Configuration value:</strong> the number that Set Configuration uses to select this configuration.</li>
+      <li><strong>Attributes and power:</strong> the self-powered and remote-wake bits, and the maximum bus power the configuration draws. Power units and limits are on the <a href="usb-power.html">Power States and Link Power Management</a> page.</li>
+    </ul>
+
+    <h2 id="interface-descriptor">4. Interface descriptor</h2>
+    <p>An interface descriptor is 9 bytes long. It groups endpoints into a function the host can bind a driver to. A single interface can have alternate settings. Each alternate setting is a separate interface descriptor with the same interface number and a different alternate setting value, and each one lists its own endpoints.</p>
+    <ul>
+      <li><strong>Interface number and alternate setting:</strong> identify the interface and the alternate setting. Select an alternate setting with Set Interface.</li>
+      <li><strong>Endpoint count:</strong> the number of endpoint descriptors that follow in this alternate setting. Zero is valid for the default setting of some interfaces (verify against spec).</li>
+      <li><strong>Interface class, subclass, and protocol:</strong> the class driver the host loads. Mass storage, HID, and video classes use these fields.</li>
+    </ul>
+
+    <h2 id="endpoint-descriptor">5. Endpoint descriptor and endpoint companion</h2>
+    <p>An endpoint descriptor is 7 bytes long. It describes one endpoint: its address and direction, its transfer type, its maximum packet size, and its polling interval if it is an interrupt or isochronous endpoint. On a SuperSpeed device, each endpoint descriptor is followed by an endpoint companion descriptor that adds burst and stream information.</p>
+    <ul>
+      <li><strong>Endpoint address:</strong> the endpoint number and the direction bit. Direction in the address is the only place the host learns IN from OUT for that endpoint.</li>
+      <li><strong>Attributes:</strong> the transfer type (control, isochronous, bulk, or interrupt). Isochronous endpoints also set their synchronization and usage types (verify against spec).</li>
+      <li><strong>Maximum packet size:</strong> the largest DPP per packet on a USB 2.0 link. SuperSpeed bulk endpoints use the companion for their larger limits.</li>
+      <li><strong>Interval:</strong> the polling or service interval. The unit depends on speed and transfer type, and a SuperSpeed interval uses a power-of-two encoding (verify against spec). Section 8 of <a href="usb-transfers.html">USB Transfers</a> covers the timing.</li>
+      <li><strong>Endpoint companion descriptor:</strong> 6 bytes, placed immediately after the endpoint descriptor it belongs to. Fields are the maximum burst size, the stream or multiplier field, and the bytes-per-interval value for periodic endpoints (verify against spec for field widths and the descriptor type code).</li>
+    </ul>
+    <p>The companion is not optional for a SuperSpeed bulk endpoint that uses bursts or streams. Without it, the host falls back to a single-packet burst.</p>
+
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      Descriptor sizes and the wTotalLength field must agree with the bytes the device returns. A host that reads a short or long block will often bind the wrong interface or fail enumeration with no clear message, so check the length fields first.
+    </div>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 320" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Descriptor tree: device, configuration, interface, endpoints, companions, and BOS</title>
+        <rect x="230" y="20" width="180" height="40" rx="6" fill="#0b5cad"/>
+        <text x="320" y="45" font-size="14" text-anchor="middle" fill="#ffffff">Device descriptor</text>
+        <rect x="20" y="100" width="180" height="40" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="110" y="125" font-size="13" text-anchor="middle" fill="#0f1b2d">Configuration</text>
+        <rect x="440" y="100" width="180" height="40" rx="6" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="530" y="125" font-size="13" text-anchor="middle" fill="#0f1b2d">BOS descriptor</text>
+        <rect x="20" y="180" width="180" height="40" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="110" y="205" font-size="13" text-anchor="middle" fill="#0f1b2d">Interface</text>
+        <rect x="440" y="180" width="180" height="40" rx="6" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="530" y="205" font-size="13" text-anchor="middle" fill="#0f1b2d">Device capabilities</text>
+        <rect x="20" y="260" width="130" height="40" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="85" y="285" font-size="13" text-anchor="middle" fill="#0f1b2d">Endpoint</text>
+        <rect x="170" y="260" width="130" height="40" rx="6" fill="#f3f5f8" stroke="#5b6676" stroke-width="2"/>
+        <text x="235" y="285" font-size="13" text-anchor="middle" fill="#0f1b2d">Endpoint companion</text>
+        <line x1="320" y1="60" x2="110" y2="100" stroke="#0f1b2d" stroke-width="2"/>
+        <line x1="320" y1="60" x2="530" y2="100" stroke="#b45309" stroke-width="2"/>
+        <line x1="110" y1="140" x2="110" y2="180" stroke="#0f1b2d" stroke-width="2"/>
+        <line x1="530" y1="140" x2="530" y2="180" stroke="#b45309" stroke-width="2"/>
+        <line x1="110" y1="220" x2="85" y2="260" stroke="#0f1b2d" stroke-width="2"/>
+        <line x1="110" y1="220" x2="235" y2="260" stroke="#0f1b2d" stroke-width="2"/>
+        <text x="320" y="315" font-size="12" text-anchor="middle" fill="#5b6676">Companion sits directly after its endpoint. Blue path: configuration tree. Orange path: BOS tree.</text>
+      </svg>
+      <figcaption>The device descriptor is the root. The configuration tree is read through wTotalLength. The BOS hangs off the device, separately from the configuration tree.</figcaption>
+    </figure>
+
+    <h2 id="bos">6. Binary Object Store (BOS)</h2>
+    <p>The BOS is a descriptor that lists optional device capabilities. The host reads it on SuperSpeed devices so it can learn features that the USB 2.0 descriptors do not cover. The BOS is a 5-byte header followed by a set of device capability descriptors. The header carries the total length of the BOS and the number of capability descriptors that follow.</p>
+    <ul>
+      <li><strong>Header:</strong> 5 bytes, descriptor type for BOS, total length, and capability count (verify against spec for the type code and field widths).</li>
+      <li><strong>Capability list:</strong> each capability starts with its own length and capability type. The host walks the list by length.</li>
+      <li><strong>Host behavior:</strong> the host reads the BOS during enumeration of a SuperSpeed device. A device that does not provide a BOS when the spec requires one is treated as a USB 2.0 device or fails enumeration (verify against spec).</li>
+    </ul>
+    <p>The BOS is a separate read from the configuration tree. It does not appear in the configuration block, so a total-length error in the configuration does not affect it, and the reverse is also true.</p>
+
+    <h2 id="ss-capability">7. SuperSpeed device capability</h2>
+    <p>The SuperSpeed device capability is one of the capability descriptors inside the BOS. It tells the host which speeds the device supports, the lowest-function speed it can fall back to, and the exit latency for the U1 and U2 link power states.</p>
+    <ul>
+      <li><strong>Length:</strong> 10 bytes (verify against spec).</li>
+      <li><strong>Capability type:</strong> identifies this entry as the SuperSpeed capability inside the BOS (verify against spec for the type code).</li>
+      <li><strong>Speeds supported:</strong> a bit set that names the speeds the device can run at (verify against spec).</li>
+      <li><strong>Functionality at lowest speed:</strong> the lowest speed at which all device functions work (verify against spec).</li>
+      <li><strong>Exit latencies:</strong> the U1 and U2 device exit latencies that the host uses for link power management. The values and units are verify against spec, and the meaning is on <a href="usb-power.html">Power States and Link Power Management</a>.</li>
+    </ul>
+
+    <h2 id="key-numbers">8. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Device descriptor</td><td>18 bytes</td><td>USB 2.0 Specification, Revision 2.0, chapter 9 (verify against spec for chapter)</td></tr>
+        <tr><td>Configuration descriptor</td><td>9 bytes</td><td>USB 2.0 Specification, Revision 2.0, chapter 9 (verify against spec)</td></tr>
+        <tr><td>Interface descriptor</td><td>9 bytes</td><td>USB 2.0 Specification, Revision 2.0, chapter 9 (verify against spec)</td></tr>
+        <tr><td>Endpoint descriptor</td><td>7 bytes</td><td>USB 2.0 Specification, Revision 2.0, chapter 9 (verify against spec)</td></tr>
+        <tr><td>Endpoint companion descriptor</td><td>6 bytes</td><td>verify against spec</td></tr>
+        <tr><td>BOS header</td><td>5 bytes</td><td>verify against spec</td></tr>
+        <tr><td>SuperSpeed device capability</td><td>10 bytes</td><td>verify against spec</td></tr>
+        <tr><td>bcdUSB value for SuperSpeed devices</td><td>3.x release value</td><td>verify against spec</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">9. Common errors</h2>
+    <div class="mistake">
+      <h3>Wrong wTotalLength</h3>
+      <p class="why">If the total is short, the host misses interfaces or endpoints. If it is long, the host reads into bytes that do not belong to the configuration.</p>
+      <div class="fix"><strong>Fix:</strong> Compute the total from the real size of every descriptor in the block, and check it in a bus capture.</div>
+    </div>
+    <div class="mistake">
+      <h3>Missing endpoint companion</h3>
+      <p class="why">Without the companion, a SuperSpeed bulk endpoint has no burst information, so the host sends one packet at a time and throughput stays low.</p>
+      <div class="fix"><strong>Fix:</strong> Place a companion descriptor directly after every SuperSpeed endpoint that needs bursts or streams, with values from the spec.</div>
+    </div>
+    <div class="mistake">
+      <h3>bcdUSB reporting 2.x on a SuperSpeed device</h3>
+      <p class="why">The host selects its enumeration path from the release value. A device that reports 2.x may never read the BOS, so SuperSpeed features stay off.</p>
+      <div class="fix"><strong>Fix:</strong> Report the 3.x release value for a SuperSpeed device, and confirm it in the device descriptor capture.</div>
+    </div>
+    <div class="mistake">
+      <h3>A BOS the host never reads</h3>
+      <p class="why">A BOS that is built correctly does nothing if the device returns it in the wrong order or with a bad total length. The host then sees no SuperSpeed capability.</p>
+      <div class="fix"><strong>Fix:</strong> Check the BOS request in a trace. Confirm the total length and the capability count match the bytes sent.</div>
+    </div>
+
+    <h2 id="specs">10. Specifications cited</h2>
+    <ul>
+      <li>USB 2.0 Specification, Revision 2.0, chapter 9, USB Device Framework: descriptor formats, enumeration, and standard requests (verify against spec for chapter title).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022), descriptor chapter: endpoint companion, BOS, and SuperSpeed device capability (verify against spec for chapter number and title).</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-protocol.html">&larr; Previous: Protocol Layer Packets</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-transfers.html">Next: USB Transfers &rarr;</a></p>
+    </nav>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+<script src="assets/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How to Measure Differential Signals | Differential Signals</title>
+  <meta name="description" content="Methods for measuring differential signals: differential probes, two single-ended probes with math, multimeters, bandwidth rules, deskew and eye diagrams.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>How to Measure Differential Signals</h1>
+    <p>There are three practical ways to measure a differential pair. Each one gives a different kind of answer, and each has limits. This page explains the methods, the equipment rules that apply to all of them, and how to choose.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#methods">Three measurement methods</a></li>
+        <li><a href="#probe-choice">Choosing a probe</a></li>
+        <li><a href="#bandwidth">Bandwidth and sampling rules</a></li>
+        <li><a href="#setup">Setting up the measurement</a></li>
+        <li><a href="#eye">Eye diagrams and compliance</a></li>
+        <li><a href="#safety">Safety</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="methods">1. Three measurement methods</h2>
+
+    <h3>Method A: Differential probe (recommended)</h3>
+    <p>A differential probe has two high-impedance inputs, one for each conductor. Its output is V<sub>diff</sub>, and it rejects common-mode voltage by design.</p>
+    <ul>
+      <li>Connect the + input to D+ and the − input to D−. Reversed inputs invert the waveform.</li>
+      <li>Use this method for timing, edge rates, eye diagrams, and any measurement where the common-mode level matters.</li>
+      <li>Check the probe's bandwidth, CMRR at your frequency, and its maximum common-mode input voltage.</li>
+    </ul>
+
+    <h3>Method B: Two single-ended probes with math</h3>
+    <p>Probe D+ on channel 1 and D− on channel 2, then set the scope to show CH1 − CH2.</p>
+    <ul>
+      <li>This works when you do not have a differential probe, but the result is only as good as the two probes are matched.</li>
+      <li>Match probe type, length, attenuation, and compensation. Mismatch shows up as skew and as a false common-mode component.</li>
+      <li>Keep both ground leads very short. A long ground lead forms a loop that rings and distorts edges.</li>
+      <li>Do not use the scope's ground reference on a floating or high-side node. The ground clip will short through the scope.</li>
+    </ul>
+
+    <h3>Method C: Digital multimeter</h3>
+    <p>A multimeter measures DC or slow-changing levels only. It can confirm that a pair is wired correctly, that a supply is present, or that a static common-mode level is in range. It cannot show edges, jitter, or timing, and its reading can mislead when the signal is switching. Do not use a multimeter to judge signal quality.</p>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 170" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Differential probe connection diagram</title>
+        <rect x="20" y="30" width="150" height="110" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="95" y="90" font-size="14" text-anchor="middle" fill="#0f1b2d">Driver</text>
+        <rect x="470" y="30" width="150" height="110" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="545" y="90" font-size="14" text-anchor="middle" fill="#0f1b2d">Receiver</text>
+        <line x1="170" y1="58" x2="470" y2="58" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="170" y1="112" x2="470" y2="112" stroke="#b45309" stroke-width="2.5"/>
+        <text x="320" y="50" font-size="13" text-anchor="middle" fill="#0b5cad">D+</text>
+        <text x="320" y="132" font-size="13" text-anchor="middle" fill="#b45309">D−</text>
+        <rect x="250" y="148" width="140" height="20" rx="4" fill="#0f1b2d"/>
+        <text x="320" y="163" font-size="12" text-anchor="middle" fill="#fff">Differential probe at receiver</text>
+      </svg>
+      <figcaption>Connect the probe across the receiver pins, not at the far end of a cable, so you measure what the receiver actually sees.</figcaption>
+    </figure>
+
+    <h2 id="probe-choice">2. Choosing a probe</h2>
+    <table>
+      <thead>
+        <tr><th>Specification</th><th>What to check</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Bandwidth</td><td>Several times the highest frequency you need to see. See the rules below.</td></tr>
+        <tr><td>CMRR</td><td>Value at your signal frequency, not only at DC.</td></tr>
+        <tr><td>Input capacitance</td><td>Lower is better. High capacitance slows edges and loads the pair.</td></tr>
+        <tr><td>Common-mode input range</td><td>Must cover the common-mode voltage of your pair, including any offset.</td></tr>
+        <tr><td>Maximum differential input</td><td>Must exceed the swing you expect, with margin for transients.</td></tr>
+        <tr><td>Probe type</td><td>Active differential probes give the best high-frequency results. Passive ones are simpler but limited in bandwidth.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="bandwidth">3. Bandwidth and sampling rules</h2>
+    <ul>
+      <li><strong>Bandwidth:</strong> a common rule is at least 5 times the fundamental frequency of the signal. For fast edges, the scope needs about 0.35 divided by the rise time (10 to 90 percent). Check the bandwidth of the whole chain: probe, cable, and scope.</li>
+      <li><strong>Sampling rate:</strong> sample at least 4 times the bandwidth, and preferably 5 to 10 times. Too low a rate aliases the signal, which looks like a slower, wrong waveform.</li>
+      <li><strong>Bandwidth limit:</strong> turn off the scope's bandwidth limit when measuring edges. It filters the signal and hides the real rise time.</li>
+    </ul>
+
+    <h2 id="setup">4. Setting up the measurement</h2>
+    <ol class="steps">
+      <li class="step"><h3>Power down and confirm the setup</h3><p>Confirm the probe, the scope, and the target board all have the correct ratings. Check the pinout of the connector before you connect anything.</p></li>
+      <li class="step"><h3>Calibrate and deskew</h3><p>Compensate the probe on the scope's calibration output. If you use two probes, deskew them so both channels line up in time.</p></li>
+      <li class="step"><h3>Connect with short leads</h3><p>Use the spring tip or the ground tip. Keep the ground connection as short as the probe allows.</p></li>
+      <li class="step"><h3>Set vertical scale and offset</h3><p>Use a scale that shows the full swing without clipping. Set the offset so the common-mode level sits near the centre of the screen.</p></li>
+      <li class="step"><h3>Set timebase and trigger</h3><p>Trigger on a stable edge or a protocol event. Choose a timebase that shows enough repeating cycles for the measurement.</p></li>
+      <li class="step"><h3>Measure both views</h3><p>Measure V<sub>diff</sub> for the signal, then check V<sub>cm</sub> on each line to ground. A common-mode level that is out of range or drifting is a finding in itself.</p></li>
+      <li class="step"><h3>Record the setup</h3><p>Write down the probe model, bandwidth, attenuation, scope settings, and board condition. Without this, the result cannot be repeated or compared.</p></li>
+    </ol>
+
+    <h2 id="eye">5. Eye diagrams and compliance</h2>
+    <p>For high-speed links, an eye diagram overlays many bit periods on one plot. A wide, open eye means good timing and voltage margin. A closed or shrinking eye shows jitter, noise, loss, or reflection.</p>
+    <ul>
+      <li>Use a sufficiently long acquisition, so the eye shows the full pattern and the rare events.</li>
+      <li>Apply the mask test that matches your protocol's specification. A pass against a mask is more meaningful than a visually clean eye.</li>
+      <li>For certification, use the official compliance test procedure and the required fixtures. Lab tests on a bench scope do not replace a compliance report.</li>
+    </ul>
+
+    <h2 id="safety">6. Safety</h2>
+    <ul>
+      <li>Never connect a standard scope ground to a live or floating node. The ground lead can short a circuit and damage the board or the scope.</li>
+      <li>Use an isolated or differential measurement when the source and the scope are at different potentials, such as mains-referenced circuits.</li>
+      <li>Check the common-mode voltage before connecting. Stay within the probe's input range.</li>
+    </ul>
+
+    <p>Next: <a href="mistakes.html">common mistakes when measuring differential signals</a>.</p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the relevant standard and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

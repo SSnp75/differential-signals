@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recommended Practice for Measuring Differential Signals | Differential Signals</title>
+  <meta name="description" content="A recommended, repeatable procedure for measuring differential signals with confidence, from planning and probing through documentation and cross-checking.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>Recommended Practice for Measuring Differential Signals</h1>
+    <p>This is the procedure to follow when a measurement matters: a bring-up, a debug session, or a result you will report or act on. It is built to produce results that another engineer can repeat.</p>
+
+    <h2>Recommended default</h2>
+    <div class="callout ok">
+      <strong>Default method</strong>
+      Use an active differential probe, connected at the receiver pins, with a short ground connection. Measure V<sub>diff</sub> and each line's common-mode voltage. Check bandwidth and sampling rate against the signal, turn off the bandwidth limit, and verify the result with the protocol's mask or compliance test where one exists.
+    </div>
+
+    <h2>Procedure</h2>
+    <ol class="steps">
+      <li class="step">
+        <h3>Plan the measurement</h3>
+        <p>Write down the question you need answered, the signal's data rate or frequency, the expected swing and common-mode level, and the measurement point. Check the datasheet or standard for the limits you will compare against.</p>
+      </li>
+      <li class="step">
+        <h3>Choose the equipment</h3>
+        <p>Pick a probe whose bandwidth is several times the signal's highest frequency, with CMRR at that frequency and a common-mode range that covers the pair. Confirm the scope's bandwidth and sampling rate are adequate for the whole chain.</p>
+      </li>
+      <li class="step">
+        <h3>Check the pinout and the setup</h3>
+        <p>Confirm the connector pinout against the schematic, identify D+ and D−, and confirm the board's power state. Label the probe leads so the polarity is clear.</p>
+      </li>
+      <li class="step">
+        <h3>Calibrate and deskew</h3>
+        <p>Compensate the probe on the scope's calibration output. If you use two single-ended probes, match them and deskew the channels. Record any calibration results.</p>
+      </li>
+      <li class="step">
+        <h3>Connect at the receiver</h3>
+        <p>Attach the probe across the receiver pins with the spring tip or ground tip. Keep the ground connection short. Do not connect the scope ground to any floating or high-side node.</p>
+      </li>
+      <li class="step">
+        <h3>Configure the scope</h3>
+        <p>Turn off the bandwidth limit. Set a sample rate of several times the bandwidth. Choose a vertical scale that shows the full swing without clipping, and set the offset so the common-mode level is visible.</p>
+      </li>
+      <li class="step">
+        <h3>Trigger and capture</h3>
+        <p>Trigger on a stable edge or a protocol event on the pair. Acquire enough cycles to see repeating behavior and rare events. Use persistence or averaging when checking jitter or noise.</p>
+      </li>
+      <li class="step">
+        <h3>Measure differential and common-mode</h3>
+        <p>Record the swing, rise and fall times, overshoot, and the timing between edges. Check V<sub>cm</sub> on each line against the receiver's limits.</p>
+      </li>
+      <li class="step">
+        <h3>Check the eye or mask</h3>
+        <p>For high-speed links, capture the eye and run the protocol's mask test. Record the margin, not only pass or fail.</p>
+      </li>
+      <li class="step">
+        <h3>Cross-check the result</h3>
+        <p>Verify the key number a second way. For example, confirm a swing reading with a different probe, or confirm a timing result with a logic analyzer or the protocol's own error counters. Two methods that agree give far more confidence than one.</p>
+      </li>
+      <li class="step">
+        <h3>Document everything</h3>
+        <p>Record the probe model and calibration, bandwidth, attenuation, scope settings, the measurement point, the board revision, the temperature and supply conditions, and screenshots with their settings visible. Save the raw data when you can.</p>
+      </li>
+    </ol>
+
+    <h2>Working habits</h2>
+    <ul>
+      <li><strong>Change one variable at a time.</strong> This keeps cause and effect clear.</li>
+      <li><strong>Repeat the measurement.</strong> Take several captures, and check that the result holds.</li>
+      <li><strong>Check that the link still works with the probe connected.</strong> If the probe breaks the link, the measurement shows the probed condition, not the normal one.</li>
+      <li><strong>Compare against a known-good unit.</strong> A reference board shows what healthy looks like on your setup.</li>
+      <li><strong>Use the right tool for the question.</strong> A multimeter confirms static levels. A scope with a differential probe shows timing and quality. A TDR shows impedance changes along the path.</li>
+    </ul>
+
+    <h2>When you need more than a bench scope</h2>
+    <table>
+      <thead>
+        <tr><th>Question</th><th>Best tool</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Signal quality and timing on a standard link</td><td>Scope with differential probe, plus the mask test</td></tr>
+        <tr><td>Impedance change or reflection location</td><td>Time-domain reflectometer (TDR)</td></tr>
+        <tr><td>Protocol-level errors</td><td>Protocol analyzer or the device's error counters</td></tr>
+        <tr><td>Certification to a standard</td><td>Official compliance test fixtures and procedure, run at an accredited lab if required</td></tr>
+        <tr><td>Multiple channels with timing relationships</td><td>Logic analyzer or multi-channel scope with matched probes</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Safety checklist</h2>
+    <ul>
+      <li>Power down before moving probes on live high-voltage or mains-referenced sections.</li>
+      <li>Use an isolated or differential measurement for any floating node.</li>
+      <li>Check the common-mode voltage against the probe's input range before connecting.</li>
+      <li>Remove probe clips when the measurement is done, so they cannot short pins.</li>
+    </ul>
+
+    <p>See the <a href="reference.html">reference page</a> for a printable checklist and glossary.</p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the relevant standard and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reference: Differential Signals | Differential Signals</title>
+  <meta name="description" content="Reference tables, rules of thumb, glossary and a printable checklist for measuring differential signals.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>Reference</h1>
+
+    <h2>Rules of thumb</h2>
+    <table>
+      <thead>
+        <tr><th>Topic</th><th>Rule</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Probe and scope bandwidth</td><td>At least 5 times the fundamental frequency</td></tr>
+        <tr><td>Bandwidth from rise time</td><td>BW ≈ 0.35 / t<sub>r</sub> (10 to 90 percent rise time)</td></tr>
+        <tr><td>Sampling rate</td><td>At least 4 times the bandwidth; 5 to 10 times preferred</td></tr>
+        <tr><td>Trace spacing (crosstalk)</td><td>Keep other signals at least 3 times the pair's trace spacing away (3W rule), or use a ground guard</td></tr>
+        <tr><td>Common-mode check</td><td>Always measure each line to ground as well as V<sub>diff</sub></td></tr>
+      </tbody>
+    </table>
+
+    <h2>Glossary</h2>
+    <table>
+      <thead>
+        <tr><th>Term</th><th>Meaning</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Common-mode rejection ratio (CMRR)</td><td>Ratio of differential gain to common-mode gain, usually in dB. Higher is better.</td></tr>
+        <tr><td>Common-mode voltage (V<sub>cm</sub>)</td><td>Average voltage of the two conductors relative to ground.</td></tr>
+        <tr><td>Differential impedance</td><td>Impedance seen between the two conductors of a pair.</td></tr>
+        <tr><td>Differential voltage (V<sub>diff</sub>)</td><td>V(+) minus V(−).</td></tr>
+        <tr><td>Eye diagram</td><td>Overlay of many bit periods, showing timing and voltage margin.</td></tr>
+        <tr><td>Intra-pair skew</td><td>Timing difference between the two conductors of one pair.</td></tr>
+        <tr><td>Jitter</td><td>Variation in the timing of signal edges from their ideal positions.</td></tr>
+        <tr><td>LVDS</td><td>Low-voltage differential signaling, a common electrical standard for pairs.</td></tr>
+        <tr><td>Mask test</td><td>Check that the eye stays clear of a defined keep-out region.</td></tr>
+        <tr><td>Aliasing</td><td>False low-frequency appearance of a signal sampled too slowly.</td></tr>
+        <tr><td>TDR</td><td>Time-domain reflectometer. Shows impedance changes along a transmission line.</td></tr>
+        <tr><td>Termination</td><td>A resistor or network that matches the line impedance to absorb reflections.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Printable measurement checklist</h2>
+    <div class="callout">
+      <strong>Before connecting</strong>
+      <ul>
+        <li>[ ] Pinout checked against the schematic; D+ and D− identified</li>
+        <li>[ ] Probe bandwidth and CMRR checked at the signal frequency</li>
+        <li>[ ] Common-mode voltage within the probe and receiver range</li>
+        <li>[ ] Power state of the board and scope confirmed; no floating ground risk</li>
+      </ul>
+      <strong>Setup</strong>
+      <ul>
+        <li>[ ] Probe compensated; channels deskewed (if two probes)</li>
+        <li>[ ] Bandwidth limit off; sample rate several times the bandwidth</li>
+        <li>[ ] Vertical scale shows full swing without clipping</li>
+        <li>[ ] Trigger set on a stable edge or protocol event</li>
+      </ul>
+      <strong>Measurement</strong>
+      <ul>
+        <li>[ ] V<sub>diff</sub> and each line's V<sub>cm</sub> recorded</li>
+        <li>[ ] Rise time, overshoot, and timing recorded</li>
+        <li>[ ] Eye or mask result recorded with margin</li>
+        <li>[ ] Key result cross-checked with a second method</li>
+      </ul>
+      <strong>Documentation</strong>
+      <ul>
+        <li>[ ] Probe model, bandwidth, attenuation, and scope settings recorded</li>
+        <li>[ ] Measurement point, board revision, and conditions recorded</li>
+        <li>[ ] Screenshots saved with settings visible</li>
+      </ul>
+    </div>
+
+    <h2>Standards and sources</h2>
+    <p>Consult the official specification for each interface (for example USB-IF, IEEE 802.3, PCI-SIG, VESA, and TIA/EIA for RS-485), and the datasheets for the parts you use. Specification values and test procedures change between revisions, so cite the revision you use.</p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the relevant standard and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

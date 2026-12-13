@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Differential Signals: Fundamentals, Measurement and Best Practice</title>
+  <meta name="description" content="Expert guide to differential signals: how they work, how to measure them correctly, common measurement mistakes, and recommended practice.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <h1>Differential Signals, Measured Correctly</h1>
+    <p>A practical, expert-level guide to how differential pairs work, how to measure them without fooling yourself, and the habits that separate a trustworthy measurement from a misleading one.</p>
+    <a class="btn" href="fundamentals.html">Start with fundamentals</a>
+    <a class="btn secondary" href="best-practices.html">Go to best practice</a>
+  </div>
+</section>
+
+<main>
+  <div class="wrap">
+
+    <h2>What this site covers</h2>
+    <div class="card-grid">
+      <div class="card">
+        <a class="card-link" href="fundamentals.html">
+          <h3>Fundamentals</h3>
+          <p>Definitions of differential and common-mode voltage, why pairs reject noise, impedance, termination, skew, and the standards that use them.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="measurement.html">
+          <h3>Measurement methods</h3>
+          <p>Differential probes, two single-ended probes with math, multimeters, bandwidth and sampling rules, deskew, and eye diagrams.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="mistakes.html">
+          <h3>Common mistakes</h3>
+          <p>The measurement errors that produce wrong results most often, why each one happens, and how to avoid it.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="best-practices.html">
+          <h3>Recommended practice</h3>
+          <p>A step-by-step measurement procedure, from probe choice and calibration through documentation and cross-checking.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="reference.html">
+          <h3>Reference</h3>
+          <p>Typical impedances, bandwidth rules of thumb, a glossary of terms, and a checklist you can print.</p>
+        </a>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>The core idea in one line</strong>
+      A differential receiver reads the voltage difference between two wires, V(+) minus V(-). Anything that affects both wires equally cancels out. A measurement that does not respect this, for example one that uses a shared ground reference badly, can show a signal that does not exist or hide one that does.
+    </div>
+
+    <h2>Quick reference</h2>
+    <table>
+      <thead>
+        <tr><th>Interface</th><th>Typical differential impedance</th><th>Pairs used</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>USB 2.0 (D+ / D-)</td><td>90 Ω</td><td>1</td></tr>
+        <tr><td>Ethernet 100BASE-TX / 1000BASE-T</td><td>100 Ω</td><td>2 / 4</td></tr>
+        <tr><td>LVDS</td><td>About 100 Ω</td><td>Varies by design</td></tr>
+        <tr><td>HDMI (TMDS)</td><td>100 Ω</td><td>3 data + 1 clock</td></tr>
+        <tr><td>PCIe</td><td>85 Ω (common specification)</td><td>1 per lane, per direction</td></tr>
+        <tr><td>RS-485</td><td>Cable dependent, often about 120 Ω</td><td>1</td></tr>
+      </tbody>
+    </table>
+    <p>Always confirm the exact value in the standard or the component datasheet for your design. Values vary with revision and vendor.</p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the relevant standard and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

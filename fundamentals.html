@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Differential Signal Fundamentals | Differential Signals</title>
+  <meta name="description" content="How differential signals work: differential and common-mode voltage, noise rejection, impedance, termination, skew and eye diagrams.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>Differential Signal Fundamentals</h1>
+    <p>A differential signal carries information in the voltage between two conductors, not in the voltage of one conductor relative to ground. This page explains the definitions you need, the physics behind noise rejection, and the design parameters that decide whether a link works.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#definitions">Definitions</a></li>
+        <li><a href="#why">Why differential signaling works</a></li>
+        <li><a href="#parameters">Key parameters</a></li>
+        <li><a href="#termination">Impedance and termination</a></li>
+        <li><a href="#timing">Skew and timing</a></li>
+        <li><a href="#standards">Common standards</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="definitions">1. Definitions</h2>
+    <ul>
+      <li><strong>V(+) and V(−):</strong> the voltage of each conductor, measured against a common reference (usually ground).</li>
+      <li><strong>Differential voltage:</strong> V<sub>diff</sub> = V(+) − V(−). This is the information-carrying quantity.</li>
+      <li><strong>Common-mode voltage:</strong> V<sub>cm</sub> = (V(+) + V(−)) / 2. This is the average level of the pair. Ideally it carries no data.</li>
+      <li><strong>Differential swing:</strong> the peak-to-peak value of V<sub>diff</sub>. For example, LVDS typically uses about 350 mV.</li>
+      <li><strong>Single-ended signal:</strong> one wire referenced to ground. Differential signaling replaces this with a pair.</li>
+    </ul>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 260" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Two complementary waveforms and their difference</title>
+        <!-- axes -->
+        <line x1="40" y1="70" x2="620" y2="70" stroke="#c9d1dc" stroke-dasharray="4 4"/>
+        <line x1="40" y1="190" x2="620" y2="190" stroke="#c9d1dc" stroke-dasharray="4 4"/>
+        <text x="8" y="74" font-size="13" fill="#5b6676">+V</text>
+        <text x="8" y="194" font-size="13" fill="#5b6676">-V</text>
+        <!-- V+ -->
+        <polyline fill="none" stroke="#0b5cad" stroke-width="2.5"
+          points="40,70 140,70 170,130 200,190 300,190 330,130 360,70 460,70 490,130 520,190 620,190"/>
+        <!-- V- (mirror) -->
+        <polyline fill="none" stroke="#b45309" stroke-width="2.5"
+          points="40,190 140,190 170,130 200,70 300,70 330,130 360,190 460,190 490,130 520,70 620,70"/>
+        <text x="560" y="58" font-size="13" fill="#0b5cad">V(+)</text>
+        <text x="560" y="222" font-size="13" fill="#b45309">V(−)</text>
+      </svg>
+      <figcaption>The two conductors carry mirror-image waveforms. The receiver reads the difference, which is twice the amplitude of either wire.</figcaption>
+    </figure>
+
+    <h2 id="why">2. Why differential signaling works</h2>
+    <p>Noise and crosstalk usually reach both conductors of a tightly coupled pair at nearly the same level. This is common-mode noise. The receiver subtracts one conductor from the other, so the common-mode part cancels:</p>
+    <pre><code>V(+) = s/2 + n
+V(−) = −s/2 + n
+V_diff = V(+) − V(−) = s        (the noise n cancels)</code></pre>
+    <p>Three further effects follow from the same geometry:</p>
+    <ul>
+      <li><strong>Lower emissions:</strong> the two conductors carry opposite currents, so their fields largely cancel at a distance.</li>
+      <li><strong>Smaller swings are usable:</strong> a few hundred millivolts can carry data cleanly, which lowers power and speeds up edges.</li>
+      <li><strong>The cancellation depends on balance.</strong> Noise rejection only works when the two conductors are matched in length, impedance, and coupling. Imbalance converts common-mode noise into differential noise, which is the main way these links fail.</li>
+    </ul>
+
+    <h2 id="parameters">3. Key parameters</h2>
+    <table>
+      <thead>
+        <tr><th>Parameter</th><th>What it means</th><th>Why it matters</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Differential swing</td><td>Peak-to-peak V<sub>diff</sub></td><td>Must exceed the receiver's sensitivity with margin.</td></tr>
+        <tr><td>Common-mode range</td><td>Allowed range of V<sub>cm</sub> at the receiver</td><td>An offset outside this range causes errors even with good swing.</td></tr>
+        <tr><td>Common-mode rejection ratio (CMRR)</td><td>How well a receiver or probe rejects V<sub>cm</sub></td><td>CMRR usually falls as frequency rises, so check it at your signal frequency.</td></tr>
+        <tr><td>Intra-pair skew</td><td>Timing difference between the two conductors</td><td>Skew turns part of the signal into common-mode energy and closes the eye.</td></tr>
+        <tr><td>Differential impedance</td><td>Impedance seen between the two conductors</td><td>Mismatch causes reflections, ringing, and distorted edges.</td></tr>
+        <tr><td>Jitter</td><td>Timing variation of the edges</td><td>Reduces the timing margin at the sampling point.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="termination">4. Impedance and termination</h2>
+    <p>A differential pair behaves like a transmission line with a characteristic differential impedance (for example 100 Ω). Set by the trace width, the spacing between the two traces, and the dielectric, this impedance is what the driver and receiver see.</p>
+    <ul>
+      <li>Place a termination resistor across the pair at the receiver, equal to the differential impedance, so reflections are absorbed.</li>
+      <li>Keep the termination close to the receiver. A long stub between the pair and the termination causes reflections.</li>
+      <li>Some standards use AC coupling or built-in termination. Follow the standard for your interface.</li>
+    </ul>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      A missing or wrong termination often looks like a noise problem. Check termination and impedance before you chase noise sources.
+    </div>
+
+    <h2 id="timing">5. Skew and timing</h2>
+    <p>The two conductors should arrive at the receiver at the same time. Length mismatch, different via counts, or uneven coupling create skew. Skew converts differential signal into common-mode signal and shrinks the eye opening.</p>
+    <p>Match pair lengths within the tolerance your protocol specifies. Then confirm the result on the board or with measurement, because the layout tool's estimate does not include connector, via, and package effects.</p>
+
+    <h2 id="standards">6. Common standards</h2>
+    <ul>
+      <li><strong>LVDS:</strong> low-voltage differential signaling for clocks and parallel data at moderate rates.</li>
+      <li><strong>USB 2.0 high speed:</strong> D+ and D− pair at 480 Mb/s, with 90 Ω differential impedance.</li>
+      <li><strong>Ethernet:</strong> twisted pairs, with two pairs for 100BASE-TX and four bidirectional pairs for 1000BASE-T.</li>
+      <li><strong>PCIe:</strong> one differential pair per lane, per direction, at high serial rates with equalization.</li>
+      <li><strong>HDMI (TMDS):</strong> three data pairs and one clock pair carrying video and audio.</li>
+      <li><strong>RS-485:</strong> a long-distance differential bus for industrial use, tolerant of large common-mode voltages.</li>
+    </ul>
+
+    <p>Next: <a href="measurement.html">how to measure differential signals</a>.</p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the relevant standard and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Type-C Integration | Differential Signals</title>
+  <meta name="description" content="Expert reference to USB Type-C integration: connector pins, CC pins and state machine, orientation detection, SuperSpeed MUX, retimers, redrivers, and DisplayPort alternate mode.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>Type-C Integration</h1>
+    <p>A USB Type-C port carries USB 2.0, SuperSpeed USB 3.x, power, and optional alternate modes on one reversible connector. The port decides the cable orientation and the power role through the CC pins, then routes the high-speed pairs to the correct lanes. This page covers the connector, the CC logic, the SuperSpeed MUX, the signal conditioning parts, and DisplayPort over USB-C. Sections follow the USB Type-C Cable and Connector Specification, Release 2.5. Chapter names and state names are verify against spec.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="xhci.html">&larr; Previous: xHCI Controller</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-usb4-tbt.html">Next: USB4 and Thunderbolt Tunneling &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#connector">Connector architecture</a></li>
+        <li><a href="#cc-pins">CC pins and the CC state machine</a></li>
+        <li><a href="#orientation">Cable orientation detection</a></li>
+        <li><a href="#mux">MUX design</a></li>
+        <li><a href="#retimers">Retimers and redrivers</a></li>
+        <li><a href="#alt-modes">Alternate modes and DisplayPort over USB-C</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="connector">1. Connector architecture</h2>
+    <p>The receptacle has 24 contacts in two mirrored rows, labeled A1 to A12 and B1 to B12. Pin A1 mirrors B12, A12 mirrors B1, and so on, so either plug orientation presents the same signals to the port. The rows hold these groups:</p>
+    <ul>
+      <li><strong>Power:</strong> VBUS and GND pins, several of each for current capacity.</li>
+      <li><strong>SuperSpeed pairs:</strong> two sets (TX1/RX1 and TX2/RX2). Only one set carries traffic in a given orientation.</li>
+      <li><strong>USB 2.0 pair:</strong> D+ and D−. Both rows carry a copy, so orientation does not matter for USB 2.0.</li>
+      <li><strong>CC pins:</strong> CC1 and CC2. Only one is used as the signal line after attach. The other can supply VCONN to power an active cable's electronics.</li>
+      <li><strong>Sideband:</strong> SBU1 and SBU2, used by some alternate modes.</li>
+    </ul>
+    <figure class="figure">
+      <svg viewBox="0 0 680 300" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Simplified Type-C contact groups: power, two SuperSpeed pair sets, USB 2.0, CC pins, and sideband</title>
+        <rect x="20" y="30" width="640" height="230" rx="10" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="340" y="56" font-size="14" text-anchor="middle" fill="#0f1b2d">Receptacle, 24 contacts (simplified)</text>
+        <rect x="50" y="80" width="130" height="50" fill="#ffffff" stroke="#5b6676"/>
+        <text x="115" y="101" font-size="12" text-anchor="middle" fill="#0f1b2d">VBUS and GND</text>
+        <text x="115" y="118" font-size="12" text-anchor="middle" fill="#5b6676">several each</text>
+        <rect x="200" y="80" width="130" height="50" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="265" y="101" font-size="12" text-anchor="middle" fill="#0f1b2d">SS pair set 1</text>
+        <text x="265" y="118" font-size="12" text-anchor="middle" fill="#0b5cad">TX1, RX1</text>
+        <rect x="350" y="80" width="130" height="50" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="415" y="101" font-size="12" text-anchor="middle" fill="#0f1b2d">SS pair set 2</text>
+        <text x="415" y="118" font-size="12" text-anchor="middle" fill="#0b5cad">TX2, RX2</text>
+        <rect x="500" y="80" width="150" height="50" fill="#ffffff" stroke="#5b6676"/>
+        <text x="575" y="101" font-size="12" text-anchor="middle" fill="#0f1b2d">D+ and D−</text>
+        <text x="575" y="118" font-size="12" text-anchor="middle" fill="#5b6676">USB 2.0 pair</text>
+        <rect x="200" y="160" width="130" height="50" fill="#fdf1e4" stroke="#b45309"/>
+        <text x="265" y="181" font-size="12" text-anchor="middle" fill="#0f1b2d">CC1</text>
+        <text x="265" y="198" font-size="12" text-anchor="middle" fill="#b45309">orientation and config</text>
+        <rect x="350" y="160" width="130" height="50" fill="#fdf1e4" stroke="#b45309"/>
+        <text x="415" y="181" font-size="12" text-anchor="middle" fill="#0f1b2d">CC2</text>
+        <text x="415" y="198" font-size="12" text-anchor="middle" fill="#b45309">orientation and config</text>
+        <rect x="50" y="160" width="130" height="50" fill="#ffffff" stroke="#5b6676"/>
+        <text x="115" y="181" font-size="12" text-anchor="middle" fill="#0f1b2d">SBU1, SBU2</text>
+        <text x="115" y="198" font-size="12" text-anchor="middle" fill="#5b6676">alt mode sideband</text>
+        <text x="340" y="236" font-size="12" text-anchor="middle" fill="#5b6676">Contact positions per row: verify against spec</text>
+        <text x="340" y="252" font-size="12" text-anchor="middle" fill="#5b6676">Not drawn to the pin map. Use the specification pin table.</text>
+      </svg>
+      <figcaption>Contact groups on the 24-pin receptacle. Each group is simplified, and the pin-by-pin assignment comes from the specification.</figcaption>
+    </figure>
+
+    <h2 id="cc-pins">2. CC pins and the CC state machine</h2>
+    <p>The CC pins do three jobs: they detect attach and detach, set the power role and the advertised current, and select the cable orientation. A source drives a pull-up (Rp) on each CC pin. A sink drives a pull-down (Rd) on each CC pin. A cable with an electronically marked plug adds a pull-down (Ra) on the VCONN pin. The source sets its Rp level to advertise the current it can supply. The three levels are default USB, 1.5 A, and 3.0 A, and their resistor and current values are verify against spec.</p>
+    <p>The port moves through a state machine that alternates between unattached and attached states for each role. The state names in the specification include Unattached.SRC, Attached.SRC, Unattached.SNK, Attached.SNK, and the Try and TryWait states used by dual-role ports. Attach is detected when a CC voltage crosses the threshold that the matching pull resistor creates. Detach is detected when the voltage returns to the unattached level. Debounce timers apply at each transition, and their values are verify against spec.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 680 250" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Simplified CC attach and detach flow for a source port</title>
+        <rect x="20" y="90" width="150" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="95" y="116" font-size="13" text-anchor="middle" fill="#0f1b2d">Unattached.SRC</text>
+        <text x="95" y="134" font-size="12" text-anchor="middle" fill="#5b6676">Rp on CC1 and CC2</text>
+        <rect x="260" y="90" width="150" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="335" y="116" font-size="13" text-anchor="middle" fill="#0f1b2d">Attach detected</text>
+        <text x="335" y="134" font-size="12" text-anchor="middle" fill="#5b6676">CC voltage crosses threshold</text>
+        <rect x="500" y="90" width="160" height="60" rx="8" fill="#fdf1e4" stroke="#b45309" stroke-width="2"/>
+        <text x="580" y="116" font-size="13" text-anchor="middle" fill="#0f1b2d">Attached.SRC</text>
+        <text x="580" y="134" font-size="12" text-anchor="middle" fill="#5b6676">Orientation chosen</text>
+        <line x1="170" y1="120" x2="258" y2="120" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="258,115 266,120 258,125" fill="#0b5cad"/>
+        <line x1="410" y1="120" x2="498" y2="120" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="498,115 506,120 498,125" fill="#0b5cad"/>
+        <path d="M 580 150 L 580 200 L 95 200 L 95 152" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4"/>
+        <polygon points="90,152 95,144 100,152" fill="#b45309"/>
+        <text x="340" y="190" font-size="12" text-anchor="middle" fill="#b45309">Detach: CC returns to the open level, back to unattached</text>
+        <text x="20" y="40" font-size="12" fill="#5b6676">Simplified. Only the main states are drawn. Full transitions: verify against spec.</text>
+      </svg>
+      <figcaption>Simplified source-side attach and detach. The full state machine has more states for error handling and dual-role operation, and each transition is verify against spec.</figcaption>
+    </figure>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      A USB-C port can enumerate a device and still advertise the wrong current. A sink with the wrong Rd, or a source with an Rp level below what the sink needs, can draw more current than the source offers, and the source may remove VBUS or throttle the sink.
+    </div>
+
+    <h2 id="orientation">3. Cable orientation detection</h2>
+    <p>Because the plug can be inserted either way, the port must find out which CC pin the far end drives. A source sees a pull-down on one CC pin and an open or unrelated level on the other. The pin that sees the Rd is the active signal line, and the orientation is set from that pin. The port then routes the matching SuperSpeed pair set and drives the other CC pin to VCONN when an electronically marked cable needs power. Orientation is fixed after attach. A cable flip is a detach followed by a new attach, so the MUX must be switched during the new attach, not left on the old setting.</p>
+
+    <h2 id="mux">4. MUX design</h2>
+    <p>The SuperSpeed MUX connects the controller's TX and RX lanes to the connector's pair set 1 or pair set 2, based on the detected orientation. A common structure is a 2-to-1 or 2-to-2 switch per lane pair, with a control line from the Type-C controller. When DisplayPort alternate mode uses all four lanes, the MUX switches the lanes to the DisplayPort path instead. Both orientations need a valid path, and the switch must settle before the link trains. Control and timing are verify against spec.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 680 260" role="img" aria-labelledby="figcap4">
+        <title id="figcap4">SuperSpeed MUX routing in both plug orientations</title>
+        <rect x="20" y="90" width="150" height="80" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="95" y="122" font-size="13" text-anchor="middle" fill="#0f1b2d">USB controller</text>
+        <text x="95" y="142" font-size="12" text-anchor="middle" fill="#5b6676">TX and RX lanes</text>
+        <rect x="250" y="90" width="150" height="80" fill="#fdf1e4" stroke="#b45309" stroke-width="2"/>
+        <text x="325" y="122" font-size="13" text-anchor="middle" fill="#0f1b2d">SS MUX</text>
+        <text x="325" y="142" font-size="12" text-anchor="middle" fill="#5b6676">select from CC logic</text>
+        <rect x="490" y="50" width="170" height="60" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="575" y="76" font-size="12" text-anchor="middle" fill="#0f1b2d">Connector pair set 1</text>
+        <text x="575" y="94" font-size="12" text-anchor="middle" fill="#0b5cad">Orientation A</text>
+        <rect x="490" y="150" width="170" height="60" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="575" y="176" font-size="12" text-anchor="middle" fill="#0f1b2d">Connector pair set 2</text>
+        <text x="575" y="194" font-size="12" text-anchor="middle" fill="#0b5cad">Orientation B</text>
+        <line x1="170" y1="130" x2="248" y2="130" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="400" y1="112" x2="488" y2="80" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="400" y1="148" x2="488" y2="180" stroke="#5b6676" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <text x="20" y="34" font-size="12" fill="#0f1b2d">Orientation A: MUX passes lanes to pair set 1 (solid).</text>
+        <text x="20" y="54" font-size="12" fill="#5b6676">Orientation B: MUX passes lanes to pair set 2 (dashed path is idle).</text>
+        <text x="20" y="230" font-size="12" fill="#5b6676">Simplified. Lane mapping and the MUX select polarity: verify against spec and the MUX datasheet.</text>
+      </svg>
+      <figcaption>The MUX sends the same controller lanes to whichever connector pair set the CC logic selected. Flipping the cable moves the active path to the other pair set.</figcaption>
+    </figure>
+
+    <h2 id="retimers">5. Retimers and redrivers</h2>
+    <p>Both parts extend the channel. They differ in what they do to the signal.</p>
+    <ul>
+      <li><strong>Redriver:</strong> an analog device that equalizes and amplifies the signal in both directions. It has no clock recovery and no protocol awareness. It does not change the link training, so it adds loss compensation but not a new link segment.</li>
+      <li><strong>Retimer:</strong> recovers the clock and data, then transmits the signal again with fresh timing. It splits the channel into two electrical segments. Each segment has its own equalization and its own link training, and the retimer is part of the link for the purpose of training.</li>
+    </ul>
+    <p>Use a redriver when the loss is moderate and the link trains with the added equalization. Use a retimer when the channel is too lossy for a redriver, or when the design needs the segments separated for compliance. The choice and the loss budget for each segment are verify against spec and the part datasheet.</p>
+
+    <h2 id="alt-modes">6. Alternate modes and DisplayPort over USB-C</h2>
+    <p>An alternate mode reuses the high-speed pins for another protocol. Discovery and entry use USB Power Delivery structured VDMs: the port asks the partner for its supported modes, then enters one. The mode is identified by a Standard or Vendor ID (SVID). DisplayPort uses the VESA DisplayPort Alt Mode on USB Type-C, which defines pin assignments for the four high-speed lanes.</p>
+    <ul>
+      <li><strong>Four DisplayPort lanes:</strong> all high-speed lanes carry DisplayPort, and USB 3.x is not active. The pin assignment is one of the named assignments in the VESA document.</li>
+      <li><strong>Two DisplayPort lanes with USB 3.2:</strong> two lanes carry DisplayPort and two carry SuperSpeed. The link rate for the USB side then depends on the remaining lanes.</li>
+      <li><strong>Sideband:</strong> the AUX channel and HPD signal use the sideband pins, so they are not on the high-speed lanes.</li>
+    </ul>
+    <p>The lane allocation must match on both ends before the DisplayPort link trains. The exact pin assignment letters and the lane rules are verify against spec.</p>
+
+    <h2 id="key-numbers">7. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Receptacle contacts</td><td>24 (A1 to A12, B1 to B12)</td><td>USB Type-C Cable and Connector Specification, Release 2.5 (verify against spec for chapter)</td></tr>
+        <tr><td>CC pins</td><td>2 (CC1, CC2)</td><td>USB Type-C Cable and Connector Specification, Release 2.5</td></tr>
+        <tr><td>SuperSpeed pair sets</td><td>2 (TX1/RX1, TX2/RX2)</td><td>USB Type-C Cable and Connector Specification, Release 2.5</td></tr>
+        <tr><td>Sink pull-down Rd</td><td>5.1 kΩ</td><td>verify against spec</td></tr>
+        <tr><td>Source Rp current levels</td><td>Default USB, 1.5 A, 3.0 A</td><td>verify against spec (resistor values and tolerances)</td></tr>
+        <tr><td>DisplayPort lanes in alternate mode</td><td>4 maximum, or 2 with USB 3.2 on the other 2</td><td>VESA DisplayPort Alt Mode on USB Type-C, revision verify against spec</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">8. Common errors</h2>
+    <div class="mistake">
+      <h3>MUX not switched after a cable flip</h3>
+      <p class="why">The cable is reversed, but the SuperSpeed MUX keeps the old path. The link never trains, and the device falls back to USB 2.0 or shows no link.</p>
+      <div class="fix"><strong>Fix:</strong> Drive the MUX select from the detected orientation on every attach, and confirm the select line on a scope when you test both plug orientations.</div>
+    </div>
+    <div class="mistake">
+      <h3>Mismatched Rd and Rp</h3>
+      <p class="why">A sink with a wrong pull-down, or a source with an Rp level that does not match the supply, misreports the advertised current. The sink may draw more than the source provides.</p>
+      <div class="fix"><strong>Fix:</strong> Use the Rd and Rp values from the specification, and measure the CC voltage on the bench for each advertised level.</div>
+    </div>
+    <div class="mistake">
+      <h3>Redriver used where a retimer is needed</h3>
+      <p class="why">A redriver adds equalization but keeps one electrical segment. A channel that needs independent training on each side fails when the redriver is the only conditioning.</p>
+      <div class="fix"><strong>Fix:</strong> Model the channel loss on each segment before selecting the part. Choose a retimer when the segments need separate training.</div>
+    </div>
+    <div class="mistake">
+      <h3>DisplayPort lane allocation wrong while USB 3 is active</h3>
+      <p class="why">The DisplayPort pin assignment claims all four lanes, but USB 3.x still expects its pair set. The USB link fails, or the display drops lanes.</p>
+      <div class="fix"><strong>Fix:</strong> Set the pin assignment from the mode negotiation result, and check that the MUX path matches it before training.</div>
+    </div>
+
+    <h2 id="specs">9. Specifications cited</h2>
+    <ul>
+      <li>USB Type-C Cable and Connector Specification, Release 2.5. Chapters: receptacle and plug, CC logic, cable, and the USB 3.x and alternate mode sections. Chapter names: verify against spec.</li>
+      <li>USB Type-C Specification, revision cited by the Cable and Connector Specification. Revision and CC state names: verify against spec.</li>
+      <li>DisplayPort Alt Mode on USB Type-C, VESA. Revision and pin assignments: verify against spec.</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="xhci.html">&larr; Previous: xHCI Controller</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-usb4-tbt.html">Next: USB4 and Thunderbolt Tunneling &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

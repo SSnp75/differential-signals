@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USB4 and Thunderbolt Tunneling | Differential Signals</title>
+  <meta name="description" content="Expert reference to USB4 architecture: routers and adapters, the tunneling model, and PCIe, DisplayPort, and USB 3.2 tunnels, with Thunderbolt relationships.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>USB4 and Thunderbolt Tunneling</h1>
+    <p>USB4 is a link architecture that carries several protocols over one Type-C connection. It does not replace the USB 3.2 protocol stack as a single pipe. Instead, the router moves packets for PCIe, DisplayPort, and USB 3.2 as separate tunnels that share the link. Thunderbolt uses the same tunneling model for its PCIe and DisplayPort traffic. This page follows the USB4 Specification v2.0, listed on usb.org. Chapter names are verify against spec.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-typec-integration.html">&larr; Previous: Type-C Integration</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-pd.html">Next: USB Power Delivery &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#architecture">USB4 architecture</a></li>
+        <li><a href="#routers">Routers and adapters</a></li>
+        <li><a href="#tunneling-model">Tunneling model</a></li>
+        <li><a href="#pcie">PCIe tunneling</a></li>
+        <li><a href="#dp">DisplayPort tunneling</a></li>
+        <li><a href="#thunderbolt-usb32">Thunderbolt and USB 3.2 tunneling</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="architecture">1. USB4 architecture</h2>
+    <p>A USB4 link connects two routers. Each router has a fixed set of adapters, and each adapter speaks one protocol toward the rest of the system or toward the other router. The link itself is a set of high-speed lanes on the Type-C connector. USB4 defines the lane rates, the link training, and the packet format that carries each tunnel. The lane signaling is its own definition, and it is not the same as USB 3.2 SuperSpeed signaling. Lane count, rate per lane, and the training sequence are verify against spec.</p>
+    <p>A host router is in the computer. A device router is in a dock, hub, or peripheral. A USB 2.0 path still exists on the connector, and a USB 3.2 device can connect through the USB 3.2 tunnel of a router.</p>
+
+    <h2 id="routers">2. Routers and adapters</h2>
+    <p>A router forwards packets between its adapters and its link. Each adapter is one port on the router and handles one protocol or one lane group. The main adapter types are:</p>
+    <ul>
+      <li><strong>PCIe adapter:</strong> carries PCIe transactions over a tunnel to a PCIe adapter on the other router.</li>
+      <li><strong>DisplayPort adapter:</strong> carries DisplayPort main link and AUX traffic. A DisplayPort source adapter and a DisplayPort sink adapter form one tunnel.</li>
+      <li><strong>USB 3.2 adapter:</strong> carries SuperSpeed USB traffic over a tunnel to a USB 3.2 adapter on the other router.</li>
+      <li><strong>Lane adapter:</strong> connects the router to the physical lanes of the link. It does not carry a tunnel.</li>
+    </ul>
+    <p>Each router has a configuration space that software reads to find its adapters and their capabilities. Path setup uses the router's configuration to build the route through each router. The register layout and adapter types are verify against spec.</p>
+
+    <h2 id="tunneling-model">3. Tunneling model</h2>
+    <p>A tunnel is a path through the router fabric that carries one protocol's packets between two adapters. A connection manager, in the host, sets up tunnels, reserves bandwidth, and tears them down when a device disconnects. Packets from several tunnels share the same link. The link scheduler gives each tunnel a share of the bandwidth. A tunnel's share is not a fixed reservation, so one tunnel can use less than its allocation and let others use the rest. Tunnel setup order and the bandwidth management rules are verify against spec.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 680 320" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">USB4 host router and device router with PCIe, DisplayPort, and USB 3.2 tunnels sharing one link</title>
+        <rect x="20" y="60" width="160" height="200" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="100" y="86" font-size="13" text-anchor="middle" fill="#0f1b2d">Host router</text>
+        <rect x="36" y="100" width="128" height="34" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="100" y="122" font-size="12" text-anchor="middle" fill="#0f1b2d">PCIe adapter</text>
+        <rect x="36" y="144" width="128" height="34" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="100" y="166" font-size="12" text-anchor="middle" fill="#0f1b2d">DP source adapter</text>
+        <rect x="36" y="188" width="128" height="34" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="100" y="210" font-size="12" text-anchor="middle" fill="#0f1b2d">USB 3.2 adapter</text>
+        <rect x="500" y="60" width="160" height="200" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="580" y="86" font-size="13" text-anchor="middle" fill="#0f1b2d">Device router</text>
+        <rect x="516" y="100" width="128" height="34" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="580" y="122" font-size="12" text-anchor="middle" fill="#0f1b2d">PCIe adapter</text>
+        <rect x="516" y="144" width="128" height="34" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="580" y="166" font-size="12" text-anchor="middle" fill="#0f1b2d">DP sink adapter</text>
+        <rect x="516" y="188" width="128" height="34" fill="#ffffff" stroke="#0b5cad"/>
+        <text x="580" y="210" font-size="12" text-anchor="middle" fill="#0f1b2d">USB 3.2 adapter</text>
+        <rect x="200" y="120" width="280" height="100" fill="#fdf1e4" stroke="#b45309" stroke-width="1.5" rx="6"/>
+        <text x="340" y="112" font-size="12" text-anchor="middle" fill="#b45309">Shared USB4 link (Type-C connector and cable)</text>
+        <line x1="164" y1="117" x2="500" y2="117" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="164" y1="161" x2="500" y2="161" stroke="#5b6676" stroke-width="2.5" stroke-dasharray="7 4"/>
+        <line x1="164" y1="205" x2="500" y2="205" stroke="#0f1b2d" stroke-width="2.5"/>
+        <text x="340" y="250" font-size="12" text-anchor="middle" fill="#0b5cad">PCIe tunnel (solid blue)</text>
+        <text x="340" y="268" font-size="12" text-anchor="middle" fill="#5b6676">DisplayPort tunnel (dashed grey)</text>
+        <text x="340" y="286" font-size="12" text-anchor="middle" fill="#0f1b2d">USB 3.2 tunnel (solid dark)</text>
+        <text x="20" y="312" font-size="12" fill="#5b6676">Simplified. Adapter list and tunnel count per router: verify against spec.</text>
+      </svg>
+      <figcaption>Three tunnels between two routers, drawn over one shared link. Each tunnel joins a matching adapter pair. The tunnels share lane time, so their bandwidth is not dedicated.</figcaption>
+    </figure>
+
+    <h2 id="pcie">4. PCIe tunneling</h2>
+    <p>A PCIe tunnel carries PCIe transactions from a PCIe adapter in the host to a PCIe adapter in the device router, typically an eGPU enclosure or a storage device. The tunnel makes the remote device appear as a PCIe endpoint behind the host's PCIe root complex. The software view depends on the host firmware and operating system, and the PCIe packet format is unchanged inside the tunnel. Latency and bandwidth depend on the other tunnels sharing the link, so PCIe throughput can change when a display or USB storage device connects.</p>
+
+    <h2 id="dp">5. DisplayPort tunneling</h2>
+    <p>A DisplayPort tunnel joins a DisplayPort source adapter in the host to a DisplayPort sink adapter in the device router. The tunnel carries the main link and the AUX channel. Because the main link rate can exceed what the free lane time allows, the connection manager reserves bandwidth for the display, and the display's mode must fit that reservation. If a mode does not fit, the display falls to a lower mode or the connection manager refuses the reservation. Allocation rules, including any bandwidth allocation mode in USB4 v2.0, are verify against spec.</p>
+
+    <h2 id="thunderbolt-usb32">6. Thunderbolt and USB 3.2 tunneling</h2>
+    <p>Thunderbolt devices use the same router and tunnel model for their PCIe and DisplayPort traffic. Thunderbolt and USB4 are separate certification programs. A device can be USB4 compliant without supporting every Thunderbolt feature, and a Thunderbolt-branded port may depend on a Thunderbolt specification beyond USB4. The exact feature mapping is verify against spec and against the Thunderbolt protocol specification.</p>
+    <p>A USB 3.2 tunnel carries SuperSpeed USB traffic through the router. A device attached through a USB 3.2 tunnel still has a USB 3.2 device stack, with the same enumeration and transfer behavior described in the other pages of this guide. The tunnel only changes the physical path.</p>
+
+    <h2 id="key-numbers">7. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>USB4 specification version</td><td>v2.0</td><td>USB4 Specification v2.0, listed on usb.org</td></tr>
+        <tr><td>Lanes per USB4 link</td><td>2</td><td>verify against spec</td></tr>
+        <tr><td>Per-lane rate, first generation</td><td>20 Gb/s</td><td>verify against spec</td></tr>
+        <tr><td>Aggregate, two lanes at 20 Gb/s</td><td>40 Gb/s</td><td>derived: 2 × 20 Gb/s</td></tr>
+        <tr><td>Per-lane rate, second generation</td><td>40 Gb/s</td><td>verify against spec</td></tr>
+        <tr><td>Aggregate, two lanes at 40 Gb/s</td><td>80 Gb/s</td><td>derived: 2 × 40 Gb/s, verify the per-lane rate first</td></tr>
+        <tr><td>Thunderbolt 3 link rate</td><td>40 Gb/s</td><td>verify against spec (Thunderbolt protocol specification)</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">8. Common errors</h2>
+    <div class="mistake">
+      <h3>Treating tunnel bandwidth as dedicated</h3>
+      <p class="why">A display, a PCIe device, and a USB storage device all share the link. Each one can lose bandwidth when another tunnel uses more, and the loss shows up as dropped frames or slow transfers.</p>
+      <div class="fix"><strong>Fix:</strong> Budget the link as a shared resource. Measure throughput with all expected tunnels active, not with one tunnel at a time.</div>
+    </div>
+    <div class="mistake">
+      <h3>Assuming USB4 signaling matches USB 3.2 signaling</h3>
+      <p class="why">The two use related but different lane definitions. Compliance and debug tools for USB 3.2 do not test the USB4 lanes, and the training behavior differs.</p>
+      <div class="fix"><strong>Fix:</strong> Check the USB4 lane rate and training rules in the USB4 specification, and use the USB4 electrical test specification for validation.</div>
+    </div>
+    <div class="mistake">
+      <h3>Mixing up the USB4 and Thunderbolt certification scope</h3>
+      <p class="why">A product can claim USB4 support and still lack a Thunderbolt feature. Requirements written for one program are then applied to the other, and the test plan misses gaps.</p>
+      <div class="fix"><strong>Fix:</strong> List each feature against the specification that defines it, and name the certification program in the test plan.</div>
+    </div>
+
+    <h2 id="specs">9. Specifications cited</h2>
+    <ul>
+      <li>USB4 Specification v2.0, listed on usb.org. Chapters: architecture, routers and adapters, tunneling, and the PCIe, DisplayPort, and USB 3.2 tunnel chapters. Chapter names: verify against spec.</li>
+      <li>Thunderbolt protocol specification. Revision: verify against spec.</li>
+      <li>USB4 Electrical Compliance Test Specification v1.04, listed on usb.org. Mentioned for validation only. Test limits: verify against spec.</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-typec-integration.html">&larr; Previous: Type-C Integration</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-pd.html">Next: USB Power Delivery &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

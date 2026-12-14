@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USB Power Delivery | Differential Signals</title>
+  <meta name="description" content="Expert reference to USB Power Delivery: messages and headers, source capabilities, sink request and negotiation, E-marker cables, and policy engine state machines.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>USB Power Delivery</h1>
+    <p>USB Power Delivery (PD) is a message protocol that runs on the CC pins of a Type-C connection. A source and a sink exchange capability lists and requests, then agree on a power contract for VBUS. PD also covers power role swap, data role swap, and the electronically marked cable. This page follows the USB Power Delivery Specification, Revision 3.3 Version 1.0, listed on usb.org. Field positions, timers, and state names are verify against spec.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-usb4-tbt.html">&larr; Previous: USB4 and Thunderbolt Tunneling</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-compliance.html">Next: Compliance and Validation &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#overview">PD protocol overview</a></li>
+        <li><a href="#messages">PD messages and headers</a></li>
+        <li><a href="#source-caps">Source capabilities and PDO types</a></li>
+        <li><a href="#negotiation">Sink negotiation</a></li>
+        <li><a href="#emarker">E-marker cables</a></li>
+        <li><a href="#state-machines">Policy engine state machines</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="overview">1. PD protocol overview</h2>
+    <p>PD messages travel on the CC wire, which also carries the Type-C attach logic. The signal is biphase mark coded (BMC) on top of the CC pin's DC level, so the messages do not need a separate data line. The stack has three parts. The physical layer transmits and receives BMC packets. The protocol layer builds messages, tracks message IDs, and handles retries. The policy engine decides which message to send next. A port can be a source, a sink, or both, and it has a data role (DFP or UFP) and a power role (source or sink). The roles can swap during a session. The BMC bit rate and the packet preamble are verify against spec.</p>
+
+    <h2 id="messages">2. PD messages and headers</h2>
+    <p>Every PD message starts with a 16-bit message header. The header holds the message type, the number of data objects that follow, the message ID, the specification revision, and the data and power roles of the sender. The header field positions and the value encoding are verify against spec. Messages are either control messages, which have no data objects, or data messages, which carry one or more 32-bit data objects. Source_Capabilities, Request, and the alert and vendor-defined messages are data messages. Accept, PS_RDY, Reject, and Get_Source_Cap are control messages.</p>
+    <p>The message ID lets the receiver detect a duplicate or a retry. The ID increments for each new message and wraps. Hard Reset and Soft Reset clear or reset the ID count, and those reset rules are verify against spec.</p>
+
+    <h2 id="source-caps">3. Source capabilities and PDO types</h2>
+    <p>After attach, the source sends a Source_Capabilities message listing its power data objects (PDOs). Each PDO is a 32-bit word that describes one supply option. The PDO types are:</p>
+    <ul>
+      <li><strong>Fixed supply:</strong> one voltage and one maximum current. Standard fixed voltages are 5, 9, 15, and 20 V. The current field is in 10 mA units (verify against spec).</li>
+      <li><strong>Battery supply:</strong> a voltage range and a maximum power. Used for sources that can source from a battery pack.</li>
+      <li><strong>Variable supply:</strong> a voltage range and a maximum current, without a power limit.</li>
+      <li><strong>Augmented (APDO), including Programmable Power Supply (PPS):</strong> a voltage range with fine voltage and current steps. The sink requests a value inside the range, and the source adjusts within the step size that the PDO states.</li>
+    </ul>
+    <p>The list is ordered by the source. The sink refers to each PDO by its position in the list, so the position is part of the contract. Standard Power Range (SPR) and Extended Power Range (EPR) PDOs are both defined, and EPR uses a separate message set for the higher voltages. The EPR message sequence and field layout are verify against spec.</p>
+
+    <figure class="figure">
+      <svg viewBox="0 0 680 370" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">USB PD message flow between source and sink for capability, request, accept, and power-ready, with get-capabilities and reject paths</title>
+        <text x="120" y="30" font-size="14" text-anchor="middle" fill="#0f1b2d">Source</text>
+        <text x="560" y="30" font-size="14" text-anchor="middle" fill="#0f1b2d">Sink</text>
+        <line x1="120" y1="44" x2="120" y2="290" stroke="#5b6676" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <line x1="560" y1="44" x2="560" y2="290" stroke="#5b6676" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+        <text x="340" y="84" font-size="12" text-anchor="middle" fill="#0b5cad">1. Source_Capabilities (data message)</text>
+        <line x1="120" y1="92" x2="552" y2="92" stroke="#0b5cad" stroke-width="2.5"/>
+        <polygon points="552,87 560,92 552,97" fill="#0b5cad"/>
+
+        <text x="340" y="134" font-size="12" text-anchor="middle" fill="#0b5cad">2. Request (data message, selects one PDO)</text>
+        <line x1="560" y1="142" x2="128" y2="142" stroke="#0b5cad" stroke-width="2.5"/>
+        <polygon points="128,137 120,142 128,147" fill="#0b5cad"/>
+
+        <text x="340" y="184" font-size="12" text-anchor="middle" fill="#0b5cad">3. Accept (control message)</text>
+        <line x1="120" y1="192" x2="552" y2="192" stroke="#0b5cad" stroke-width="2.5"/>
+        <polygon points="552,187 560,192 552,197" fill="#0b5cad"/>
+
+        <text x="340" y="234" font-size="12" text-anchor="middle" fill="#0b5cad">4. PS_RDY (control message, sent after supply transition)</text>
+        <line x1="120" y1="242" x2="552" y2="242" stroke="#0b5cad" stroke-width="2.5"/>
+        <polygon points="552,237 560,242 552,247" fill="#0b5cad"/>
+
+        <rect x="20" y="256" width="640" height="34" rx="4" fill="#fdf1e4" stroke="#b45309" stroke-width="1"/>
+        <text x="340" y="278" font-size="12" text-anchor="middle" fill="#0f1b2d">Power contract is in place once PS_RDY is received. VBUS now holds the requested level.</text>
+
+        <text x="20" y="312" font-size="12" fill="#b45309">Alt A: Reject replaces Accept when the request cannot be met. Sink keeps the old contract.</text>
+        <text x="20" y="332" font-size="12" fill="#b45309">Alt B: sink sends Get_Source_Cap, and the source answers with a new Source_Capabilities.</text>
+        <text x="20" y="356" font-size="12" fill="#5b6676">Simplified. Only the main path is drawn. Timers and retry rules: verify against spec.</text>
+      </svg>
+      <figcaption>The main PD negotiation path runs Source_Capabilities, Request, Accept, and PS_RDY. Reject and Get_Source_Cap are alternative paths. Message names are as listed in the specification, and timers are verify against spec.</figcaption>
+    </figure>
+
+    <h2 id="negotiation">4. Sink negotiation</h2>
+    <p>The sink reads the Source_Capabilities list and picks one PDO that it can use. It sends a Request message containing a request data object (RDO). The RDO names the PDO position, the operating current, and the maximum current or power, with flags that describe capability mismatch and the sink's support for features such as USB communications. The source checks the request against its own capabilities.</p>
+    <ul>
+      <li><strong>Accept:</strong> the source agrees, starts moving the supply to the new level, and then sends PS_RDY when the new level is stable.</li>
+      <li><strong>Reject:</strong> the source cannot meet the request. The existing contract stays in place, and the sink may send a new request.</li>
+      <li><strong>Wait:</strong> the source is busy and asks the sink to retry later. The wait time is verify against spec.</li>
+      <li><strong>Capability mismatch:</strong> the sink requests more than the source offers. The sink sets the flag in the RDO and continues at a lower level, as the specification describes.</li>
+    </ul>
+    <p>For PPS, the sink requests a voltage and current inside the APDO range. The sink must send a new request for each change, and the source responds with a new Accept and PS_RDY. Update intervals and voltage steps are verify against spec.</p>
+
+    <h2 id="emarker">5. E-marker cables</h2>
+    <p>A cable with an electronically marked (E-marker) chip reports its current rating and other capabilities. The cable's plug sends its identity through a Discover Identity structured VDM on the SOP′ channel, which is a separate PD address from the source and sink channels. The E-marker needs power from VCONN, which the source supplies on one CC pin. Without VCONN, the E-marker does not answer, and the source treats the cable as a 3 A cable (verify against spec). A cable that reports 5 A capability allows contracts above 3 A on that cable. The current levels and the SOP′ message rules are verify against spec.</p>
+
+    <h2 id="state-machines">6. Policy engine state machines</h2>
+    <p>The policy engine for each role is a state machine. The source side covers the capabilities send, the request negotiation, the supply transition, and the ready state. The sink side covers waiting for capabilities, evaluating and selecting a capability, the supply transition, and the ready state. Both sides have error states that lead to Hard Reset or Soft Reset. Hard Reset returns the supply to the default and the power contract is lost. Soft Reset resets the protocol state but keeps the contract. The state names used above are from the specification, and the transitions for each state, the timers, and the reset rules are verify against spec.</p>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      A Hard Reset drops VBUS to the default level and restarts the negotiation from the beginning. A test or a load that triggers a Hard Reset will look like a power glitch on a scope, so log the PD messages with the voltage trace before you blame the supply.
+    </div>
+
+    <h2 id="key-numbers">7. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Message header size</td><td>16 bits</td><td>verify against spec</td></tr>
+        <tr><td>Data object (PDO, RDO) size</td><td>32 bits</td><td>verify against spec</td></tr>
+        <tr><td>SPR fixed voltages</td><td>5, 9, 15, 20 V</td><td>verify against spec</td></tr>
+        <tr><td>SPR maximum power at 20 V and 5 A</td><td>100 W</td><td>derived: 20 V × 5 A, verify the 5 A limit against spec</td></tr>
+        <tr><td>EPR maximum power at 48 V and 5 A</td><td>240 W</td><td>derived: 48 V × 5 A, verify the EPR voltage and current against spec</td></tr>
+        <tr><td>Specification revision</td><td>USB PD Revision 3.3 Version 1.0</td><td>USB Power Delivery Specification, listed on usb.org</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">8. Common errors</h2>
+    <div class="mistake">
+      <h3>Request outside the offered PDOs</h3>
+      <p class="why">The sink asks for a voltage or current that no PDO offers, or it uses a PDO position from an old list. The source rejects the request, and the sink sits at the default level.</p>
+      <div class="fix"><strong>Fix:</strong> Choose the RDO position from the most recent Source_Capabilities message, and check the requested current against that PDO's maximum.</div>
+    </div>
+    <div class="mistake">
+      <h3>Missing VCONN for the E-marker</h3>
+      <p class="why">The source does not drive VCONN, so the cable's E-marker stays silent. The source limits the contract to 3 A, and a 5 A load fails or triggers a limit.</p>
+      <div class="fix"><strong>Fix:</strong> Confirm VCONN is supplied on the CC pin not used for the signal, and check that the Discover Identity response arrives before the contract is set.</div>
+    </div>
+    <div class="mistake">
+      <h3>PPS current limits misread</h3>
+      <p class="why">The APDO gives a current range with a step size, and the sink treats the maximum as always available. The source then rejects requests above its limit at that voltage, and the sink cycles between requests.</p>
+      <div class="fix"><strong>Fix:</strong> Read the range and step fields of the APDO from the spec, and keep each request inside the range at the chosen voltage.</div>
+    </div>
+    <div class="mistake">
+      <h3>CC line grounded or misrouted</h3>
+      <p class="why">A short on the CC trace, or a CC pin routed to the wrong connector contact, breaks BMC signaling. The port never finishes attach, or PD messages fail without a clear fault.</p>
+      <div class="fix"><strong>Fix:</strong> Check the CC continuity and the contact map against the Type-C pin assignment, and check the BMC waveform on the CC pin during a request.</div>
+    </div>
+
+    <h2 id="specs">9. Specifications cited</h2>
+    <ul>
+      <li>USB Power Delivery Specification, Revision 3.3 Version 1.0, listed on usb.org. Chapters: protocol layer, policy engine, power data objects, and cable and VDM chapters. Chapter names: verify against spec.</li>
+      <li>USB Type-C Specification, CC chapter. Revision cited by the Cable and Connector Specification: verify against spec.</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-usb4-tbt.html">&larr; Previous: USB4 and Thunderbolt Tunneling</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-compliance.html">Next: Compliance and Validation &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

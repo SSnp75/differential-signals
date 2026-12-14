@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>xHCI Controller | Differential Signals</title>
+  <meta name="description" content="Expert reference to the xHCI host controller: contexts, rings, TRBs, doorbells, scratchpad buffers, and interrupters, with ring layout diagrams.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>xHCI Controller</h1>
+    <p>The xHCI host controller moves USB transactions between software and the USB link through in-memory data structures. Software builds contexts and rings in system memory, then writes doorbells. The controller reads commands and transfer requests from those rings and reports results on an event ring. This page covers each structure and the register that points to it. Section numbers and field names follow the Extensible Host Controller Interface (xHCI) specification; revision is verify against spec.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-power.html">&larr; Previous: Power States and Link Power Management</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-typec-integration.html">Next: Type-C Integration &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#registers">Register spaces</a></li>
+        <li><a href="#dcbaa">Device Context Base Address Array</a></li>
+        <li><a href="#contexts">Device, slot, and endpoint contexts</a></li>
+        <li><a href="#input-context">Input context</a></li>
+        <li><a href="#command-ring">Command ring</a></li>
+        <li><a href="#event-ring">Event ring and segment table</a></li>
+        <li><a href="#transfer-rings">Transfer rings and TRBs</a></li>
+        <li><a href="#doorbells">Doorbells</a></li>
+        <li><a href="#scratchpad">Scratchpad buffers</a></li>
+        <li><a href="#interrupters">Interrupters</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="registers">1. Register spaces</h2>
+    <p>The controller exposes four register blocks inside one MMIO region. Each block starts at an offset that software reads from the capability registers, so code should not hard-code the offsets.</p>
+    <table>
+      <thead>
+        <tr><th>Block</th><th>Located by</th><th>Holds</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Capability registers</td><td>Offset 0</td><td>Structural parameters (HCSPARAMS1, HCSPARAMS2), capability parameters (HCCPARAMS1), and the offsets of the other blocks</td></tr>
+        <tr><td>Operational registers</td><td>CAPLENGTH bytes from the base</td><td>USBCMD, USBSTS, DCBAAP, CRCR (command ring control), CONFIG, and per-port registers</td></tr>
+        <tr><td>Runtime registers</td><td>RTSOFF from the capability block</td><td>Microframe index and the interrupter register sets (IMAN, IMOD, ERSTSZ, ERSTBA, ERDP)</td></tr>
+        <tr><td>Doorbell array</td><td>DBOFF from the capability block</td><td>One 32-bit doorbell per device slot, plus doorbell 0 for the command ring</td></tr>
+      </tbody>
+    </table>
+    <p>Reset clears the operational state, so software must program the operational and runtime registers before setting the run bit in USBCMD.</p>
+
+    <h2 id="dcbaa">2. Device Context Base Address Array</h2>
+    <p>The Device Context Base Address Array (DCBAA) is a table of 64-bit pointers in system memory. Its base address is written to DCBAAP. Entry n points to the device context for device slot n. Entry 0 is reserved for the scratchpad buffer array pointer when the controller needs scratchpad memory (section 9). The table must be aligned as the specification requires, and the controller reads it when it processes Address Device and other slot commands.</p>
+
+    <h2 id="contexts">3. Device, slot, and endpoint contexts</h2>
+    <p>A device context holds the controller's view of one device. It has one slot context and up to 31 endpoint contexts, so one device uses up to 32 context entries. Endpoint contexts are indexed by Device Context Index (DCI): DCI 1 is the default control endpoint, and DCI 2 and up map to the other endpoints by number and direction.</p>
+    <ul>
+      <li><strong>Slot context:</strong> route string, device speed, the highest DCI in use (context entries), root hub port number, and the slot state. Field positions are verify against spec.</li>
+      <li><strong>Endpoint context:</strong> endpoint state, endpoint type (control, bulk, interrupt, isochronous, with direction), max packet size, max burst size, the transfer ring dequeue pointer with its dequeue cycle state, and average TRB length. Field positions are verify against spec.</li>
+      <li><strong>Context size:</strong> each context is 32 or 64 bytes. The controller reports which size it uses in HCCPARAMS1. Software must use that size for every context in the device and input context structures.</li>
+    </ul>
+    <figure class="figure">
+      <svg viewBox="0 0 680 330" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">DCBAA entry pointing to a device context with a slot context and 31 endpoint contexts</title>
+        <text x="20" y="24" font-size="13" fill="#0f1b2d">DCBAA (system memory)</text>
+        <rect x="20" y="36" width="170" height="36" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <text x="30" y="59" font-size="12" fill="#0f1b2d">entry 0: scratchpad array</text>
+        <rect x="20" y="76" width="170" height="36" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <text x="30" y="99" font-size="12" fill="#0f1b2d">entry 1: slot 1 context</text>
+        <rect x="20" y="116" width="170" height="36" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <text x="30" y="139" font-size="12" fill="#0f1b2d">entry 2: slot 2 context</text>
+        <text x="30" y="170" font-size="12" fill="#5b6676">...up to MaxSlots (verify)</text>
+        <line x1="190" y1="94" x2="262" y2="94" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="262,89 270,94 262,99" fill="#0b5cad"/>
+        <rect x="270" y="40" width="200" height="270" fill="#ffffff" stroke="#0b5cad" stroke-width="2"/>
+        <text x="370" y="62" font-size="13" text-anchor="middle" fill="#0f1b2d">Device context, slot 1</text>
+        <rect x="286" y="76" width="168" height="34" fill="#dbe8f7" stroke="#0b5cad"/>
+        <text x="370" y="98" font-size="12" text-anchor="middle" fill="#0f1b2d">Slot context</text>
+        <rect x="286" y="116" width="168" height="26" fill="#eef5fc" stroke="#0b5cad"/>
+        <text x="370" y="134" font-size="12" text-anchor="middle" fill="#0f1b2d">Endpoint context DCI 1 (EP0)</text>
+        <rect x="286" y="146" width="168" height="26" fill="#eef5fc" stroke="#0b5cad"/>
+        <text x="370" y="164" font-size="12" text-anchor="middle" fill="#0f1b2d">Endpoint context DCI 2</text>
+        <text x="370" y="192" font-size="12" text-anchor="middle" fill="#5b6676">...</text>
+        <rect x="286" y="206" width="168" height="26" fill="#eef5fc" stroke="#0b5cad"/>
+        <text x="370" y="224" font-size="12" text-anchor="middle" fill="#0f1b2d">Endpoint context DCI 31</text>
+        <text x="370" y="256" font-size="12" text-anchor="middle" fill="#b45309">1 slot + 31 endpoint = 32 entries</text>
+        <text x="370" y="296" font-size="12" text-anchor="middle" fill="#5b6676">Each entry 32 or 64 bytes (CSZ)</text>
+        <text x="20" y="320" font-size="12" fill="#5b6676">Simplified. Entry layout and DCI numbering: verify against spec.</text>
+      </svg>
+      <figcaption>The DCBAA indexes device contexts by slot number. One device context holds a slot context followed by up to 31 endpoint contexts.</figcaption>
+    </figure>
+
+    <h2 id="input-context">4. Input context</h2>
+    <p>The input context is the structure software passes to commands that add, drop, or change contexts, such as Address Device, Configure Endpoint, and Evaluate Context. It starts with an Input Control Context, followed by a copy of the device context layout.</p>
+    <ul>
+      <li><strong>Add context flags (A):</strong> one bit per context. Set the bit for each context the command should add or change. Bit 0 covers the slot context, and bit 1 covers EP0. The bit order is verify against spec.</li>
+      <li><strong>Drop context flags (D):</strong> one bit per endpoint context the command should disable. The slot context cannot be dropped.</li>
+      <li><strong>Command result:</strong> the controller reads the flags before it touches the device context. A flag set on a context the command does not expect causes a command error, and the event ring reports a completion code.</li>
+    </ul>
+
+    <h2 id="command-ring">5. Command ring</h2>
+    <p>The command ring is a single ring of TRBs that software fills and the controller consumes. The ring's base address and initial cycle state are written to CRCR. Software writes a command TRB, flips to the next slot, and rings doorbell 0. The controller completes each command with a Command Completion Event TRB on the event ring. Commands include Enable Slot, Address Device, Configure Endpoint, Evaluate Context, and Stop or Reset Endpoint. The full command list and completion codes are verify against spec.</p>
+
+    <h2 id="event-ring">6. Event ring and segment table</h2>
+    <p>The event ring carries status from the controller to software. The controller is the producer and software is the consumer. The ring is made of one or more segments. The Event Ring Segment Table (ERST) lists each segment by base address and TRB count, and the controller uses the table to walk the ring. Software tracks its position with the event ring dequeue pointer (ERDP). Event types include Command Completion, Port Status Change, and Transfer Event. Software must advance ERDP after it handles each event, or the controller has no room to write new events.</p>
+
+    <h2 id="transfer-rings">7. Transfer rings and TRBs</h2>
+    <p>A Transfer Request Block (TRB) is the unit of work in every ring. Each TRB is 16 bytes and has three parts: a 64-bit parameter field, a 32-bit status field, and a 32-bit control field. The control field holds the cycle bit (C), the TRB type, and type-specific flags. Transfer rings carry data TRBs for one endpoint, and their types include Normal, Setup Stage, Data Stage, Status Stage, Isoch, Link, and Event Data. TRB type numbers are verify against spec.</p>
+    <p>A transfer descriptor (TD) is one or more TRBs that describe one transfer. A control transfer uses a Setup Stage TRB, optional Data Stage TRBs, and a Status Stage TRB. A Link TRB at the end of the segment points back to the start of the ring. Its Toggle Cycle flag tells the controller to invert its expected cycle bit when it wraps.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 680 400" role="img" aria-labelledby="figcap3">
+        <title id="figcap3">xHCI ring layout: command ring, event ring with segment table, and a transfer ring with a Link TRB</title>
+        <text x="20" y="24" font-size="13" fill="#0f1b2d">Command ring (software produces, controller consumes)</text>
+        <rect x="20" y="36" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <rect x="90" y="36" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <rect x="160" y="36" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <rect x="230" y="36" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <rect x="300" y="36" width="60" height="44" fill="#fdf1e4" stroke="#b45309" stroke-width="1.5"/>
+        <text x="50" y="63" font-size="12" text-anchor="middle" fill="#0f1b2d">TRB</text>
+        <text x="120" y="63" font-size="12" text-anchor="middle" fill="#0f1b2d">TRB</text>
+        <text x="190" y="63" font-size="12" text-anchor="middle" fill="#0f1b2d">TRB</text>
+        <text x="260" y="63" font-size="12" text-anchor="middle" fill="#0f1b2d">TRB</text>
+        <text x="330" y="63" font-size="12" text-anchor="middle" fill="#b45309">Link</text>
+        <text x="20" y="100" font-size="12" fill="#5b6676">CRCR points at the first TRB. Enqueue pointer moves right.</text>
+        <line x1="20" y1="112" x2="660" y2="112" stroke="#d8dee8" stroke-width="1"/>
+
+        <text x="20" y="136" font-size="13" fill="#0f1b2d">Event ring (controller produces, software consumes)</text>
+        <rect x="20" y="148" width="150" height="90" fill="#ffffff" stroke="#5b6676" stroke-width="1.5"/>
+        <text x="95" y="170" font-size="12" text-anchor="middle" fill="#0f1b2d">Segment table (ERST)</text>
+        <text x="30" y="192" font-size="12" fill="#5b6676">entry 0: base, size</text>
+        <text x="30" y="212" font-size="12" fill="#5b6676">entry 1: base, size</text>
+        <line x1="170" y1="170" x2="228" y2="170" stroke="#5b6676" stroke-width="1.5"/>
+        <polygon points="228,165 236,170 228,175" fill="#5b6676"/>
+        <rect x="236" y="148" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <rect x="306" y="148" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <rect x="376" y="148" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <rect x="446" y="148" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="266" y="175" font-size="12" text-anchor="middle" fill="#0f1b2d">Event</text>
+        <text x="336" y="175" font-size="12" text-anchor="middle" fill="#0f1b2d">Event</text>
+        <text x="406" y="175" font-size="12" text-anchor="middle" fill="#0f1b2d">Event</text>
+        <text x="476" y="175" font-size="12" text-anchor="middle" fill="#5b6676">free</text>
+        <line x1="376" y1="208" x2="376" y2="222" stroke="#0b5cad" stroke-width="2"/>
+        <polygon points="371,222 376,230 381,222" fill="#0b5cad"/>
+        <text x="300" y="248" font-size="12" fill="#0b5cad">ERDP: software dequeue position</text>
+
+        <line x1="20" y1="262" x2="660" y2="262" stroke="#d8dee8" stroke-width="1"/>
+        <text x="20" y="286" font-size="13" fill="#0f1b2d">Transfer ring for one endpoint (software produces)</text>
+        <rect x="20" y="298" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <rect x="90" y="298" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <rect x="160" y="298" width="60" height="44" fill="#eef5fc" stroke="#0b5cad" stroke-width="1.5"/>
+        <rect x="230" y="298" width="60" height="44" fill="#fdf1e4" stroke="#b45309" stroke-width="1.5"/>
+        <text x="50" y="325" font-size="12" text-anchor="middle" fill="#0f1b2d">TRB</text>
+        <text x="120" y="325" font-size="12" text-anchor="middle" fill="#0f1b2d">TRB</text>
+        <text x="190" y="325" font-size="12" text-anchor="middle" fill="#0f1b2d">TRB</text>
+        <text x="260" y="325" font-size="12" text-anchor="middle" fill="#b45309">Link</text>
+        <path d="M 260 342 L 260 368 L 50 368 L 50 346" fill="none" stroke="#b45309" stroke-width="2"/>
+        <polygon points="45,346 50,338 55,346" fill="#b45309"/>
+        <text x="150" y="386" font-size="12" text-anchor="middle" fill="#b45309">Link TRB points to the ring start. Toggle Cycle flips the expected C bit.</text>
+        <text x="330" y="325" font-size="12" fill="#5b6676">C bit: TRB is owned by controller when it matches the cycle state.</text>
+      </svg>
+      <figcaption>Three ring types share the same cycle-bit ownership rule. The command ring and transfer rings wrap through a Link TRB. The event ring uses the segment table and ERDP instead of a Link TRB. Field and flag names are verify against spec.</figcaption>
+    </figure>
+
+    <h2 id="doorbells">8. Doorbells</h2>
+    <p>Software tells the controller about new work by writing a 32-bit value to a doorbell register. Doorbell 0 signals the command ring. Doorbell n, for slot n, signals the device in that slot. The value written selects the target inside the slot, which is the endpoint DCI for a transfer ring, or a stream ID when the endpoint uses streams. Doorbell writes are the only way software starts the controller on new TRBs, so a write to the wrong register or with the wrong target leaves the ring idle even though the TRB is valid.</p>
+
+    <h2 id="scratchpad">9. Scratchpad buffers</h2>
+    <p>The controller may need system memory for its own internal state. It reports the number of scratchpad buffers it needs in the Max Scratchpad Buffers field of HCSPARAMS2. The field is split across two bit ranges, and the split is verify against spec. Software allocates that many page-sized buffers, writes their addresses into a scratchpad buffer array, and stores the array address in DCBAA entry 0. Buffer size comes from the controller's page size register. Allocate before the run bit is set, because the controller reads the array during initialization.</p>
+
+    <h2 id="interrupters">10. Interrupters</h2>
+    <p>An interrupter is one runtime register set. Each one has an event ring, which is set by ERSTBA and ERSTSZ, and its own dequeue pointer in ERDP. Interrupter control uses IMAN to enable the interrupt and to show a pending event, and IMOD to moderate the interrupt rate. The controller reports how many interrupters it supports in MaxIntrs of HCSPARAMS1. Software maps each interrupter to an MSI or MSI-X vector. Interrupter 0 is the primary interrupter. Which interrupter receives command completion events is verify against spec.</p>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      The cycle bit is the only ownership signal. A TRB with the wrong C value looks empty to the controller or stale to software, and the ring stops without a clear error. Check the cycle state before you check the data.
+    </div>
+
+    <h2 id="key-numbers">11. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>TRB size</td><td>16 bytes</td><td>xHCI specification, TRB format (verify against spec)</td></tr>
+        <tr><td>Context size</td><td>32 or 64 bytes</td><td>HCCPARAMS1 context size flag (verify against spec)</td></tr>
+        <tr><td>Contexts per device</td><td>32 (1 slot + 31 endpoints)</td><td>derived: 1 + 31</td></tr>
+        <tr><td>Endpoint contexts per device</td><td>31 (DCI 1 to 31)</td><td>derived: 32 entries minus the slot context</td></tr>
+        <tr><td>DCBAA entries</td><td>MaxSlots + 1</td><td>verify against spec</td></tr>
+        <tr><td>Doorbell registers</td><td>One per slot, plus doorbell 0</td><td>verify against spec</td></tr>
+        <tr><td>Scratchpad buffers</td><td>Given by HCSPARAMS2</td><td>verify against spec</td></tr>
+        <tr><td>Interrupters</td><td>Given by HCSPARAMS1 MaxIntrs</td><td>verify against spec</td></tr>
+        <tr><td>xHCI revision</td><td>Read from the capability registers</td><td>verify against spec</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">12. Common errors</h2>
+    <div class="mistake">
+      <h3>Cycle bit not toggled at the Link TRB</h3>
+      <p class="why">After the ring wraps, the controller expects the old cycle value and treats the new TRBs as stale, or the reverse. The ring stops making progress, and no error TRB appears.</p>
+      <div class="fix"><strong>Fix:</strong> Set the Toggle Cycle flag on the Link TRB, and flip the producer cycle state each time software wraps the ring.</div>
+    </div>
+    <div class="mistake">
+      <h3>Event ring dequeue pointer not advanced</h3>
+      <p class="why">Software handles events but leaves ERDP where it was. The controller sees the ring as full, and later completions stall.</p>
+      <div class="fix"><strong>Fix:</strong> Write ERDP after each batch of handled events, with the event handler busy bit cleared as the specification requires (verify against spec).</div>
+    </div>
+    <div class="mistake">
+      <h3>Doorbell rung with the wrong target</h3>
+      <p class="why">The write goes to the slot doorbell, but the target value names the wrong endpoint, or doorbell 0 is used for a transfer. The endpoint never sees the new TRB.</p>
+      <div class="fix"><strong>Fix:</strong> Ring doorbell 0 for the command ring. Ring the slot doorbell with the endpoint DCI for transfers, and check the value against the endpoint's DCI.</div>
+    </div>
+    <div class="mistake">
+      <h3>Input context add or drop flags wrong</h3>
+      <p class="why">A Configure Endpoint command sets a flag on a context that should not change, or it leaves out a context that does. The command fails, and the device stays in its old configuration.</p>
+      <div class="fix"><strong>Fix:</strong> Set only the add flags for contexts you change, set drop flags only for endpoints you remove, and copy the current device context into the input context first.</div>
+    </div>
+    <div class="mistake">
+      <h3>Scratchpad count does not match the controller</h3>
+      <p class="why">Software allocates fewer or more buffers than HCSPARAMS2 reports. The controller may fault or fail to start, and the error looks like a random hang.</p>
+      <div class="fix"><strong>Fix:</strong> Read the count from HCSPARAMS2 using the field split in the specification, allocate exactly that many buffers, and store the array in DCBAA entry 0 before setting run.</div>
+    </div>
+
+    <h2 id="specs">13. Specifications cited</h2>
+    <ul>
+      <li>Extensible Host Controller Interface for Universal Serial Bus (xHCI) Requirements Specification. Revision: verify against spec. Chapters: capability, operational, and runtime registers; device context and input context; TRB and ring chapters; event handling. Chapter names: verify against spec.</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022), for device-level behavior that the controller relays to software. Chapter names: verify against spec.</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-power.html">&larr; Previous: Power States and Link Power Management</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-typec-integration.html">Next: Type-C Integration &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

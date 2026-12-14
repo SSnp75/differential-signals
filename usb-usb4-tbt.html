@@ -93,7 +93,7 @@
     <p>Each router has a configuration space that software reads to find its adapters and their capabilities. Path setup uses the router's configuration to build the route through each router. The register layout and adapter types are verify against spec.</p>
 
     <h2 id="tunneling-model">3. Tunneling model</h2>
-    <p>A tunnel is a path through the router fabric that carries one protocol's packets between two adapters. A connection manager, in the host, sets up tunnels, reserves bandwidth, and tears them down when a device disconnects. Packets from several tunnels share the same link. The link scheduler gives each tunnel a share of the bandwidth. A tunnel's share is not a fixed reservation, so one tunnel can use less than its allocation and let others use the rest. Tunnel setup order and the bandwidth management rules are verify against spec.</p>
+    <p>A tunnel is a path through the router fabric that carries one protocol's packets between two adapters. A connection manager, in the host, sets up tunnels, reserves bandwidth, and tears them down when a device disconnects. Packets from several tunnels share the same link, and the link scheduler divides lane time among them. The tunnel types do not all behave alike. A DisplayPort tunnel reserves bandwidth for its display mode at setup (section 5). PCIe and USB 3.2 tunnels do not hold a fixed reservation. They use the lane time that remains, so their throughput changes with the other traffic (verify against spec for each rule). The setup order and the bandwidth management rules are verify against spec.</p>
     <figure class="figure">
       <svg viewBox="0 0 680 320" role="img" aria-labelledby="figcap1">
         <title id="figcap1">USB4 host router and device router with PCIe, DisplayPort, and USB 3.2 tunnels sharing one link</title>
@@ -123,7 +123,7 @@
         <text x="340" y="286" font-size="12" text-anchor="middle" fill="#0f1b2d">USB 3.2 tunnel (solid dark)</text>
         <text x="20" y="312" font-size="12" fill="#5b6676">Simplified. Adapter list and tunnel count per router: verify against spec.</text>
       </svg>
-      <figcaption>Three tunnels between two routers, drawn over one shared link. Each tunnel joins a matching adapter pair. The tunnels share lane time, so their bandwidth is not dedicated.</figcaption>
+      <figcaption>Three tunnels between two routers, drawn over one shared link. Each tunnel joins a matching adapter pair. The DisplayPort tunnel reserves its bandwidth at setup. The PCIe and USB 3.2 tunnels share the remaining lane time.</figcaption>
     </figure>
 
     <h2 id="pcie">4. PCIe tunneling</h2>
@@ -154,9 +154,9 @@
 
     <h2 id="common-errors">8. Common errors</h2>
     <div class="mistake">
-      <h3>Treating tunnel bandwidth as dedicated</h3>
-      <p class="why">A display, a PCIe device, and a USB storage device all share the link. Each one can lose bandwidth when another tunnel uses more, and the loss shows up as dropped frames or slow transfers.</p>
-      <div class="fix"><strong>Fix:</strong> Budget the link as a shared resource. Measure throughput with all expected tunnels active, not with one tunnel at a time.</div>
+      <h3>Treating all tunnel bandwidth as dedicated</h3>
+      <p class="why">The DisplayPort reservation is fixed at setup, but PCIe and USB 3.2 tunnels share the remaining lane time. A PCIe device or USB storage device loses throughput when other tunnels use more, and the loss shows up as slow transfers.</p>
+      <div class="fix"><strong>Fix:</strong> Budget the DisplayPort reservation separately. Measure PCIe and USB 3.2 throughput with all expected tunnels active, not with one tunnel at a time.</div>
     </div>
     <div class="mistake">
       <h3>Assuming USB4 signaling matches USB 3.2 signaling</h3>

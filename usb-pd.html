@@ -143,10 +143,30 @@
     <p>A cable with an electronically marked (E-marker) chip reports its current rating and other capabilities. The cable's plug sends its identity through a Discover Identity structured VDM on the SOP′ channel, which is a separate PD address from the source and sink channels. The E-marker needs power from VCONN, which the source supplies on one CC pin. Without VCONN, the E-marker does not answer, and the source treats the cable as a 3 A cable (verify against spec). A cable that reports 5 A capability allows contracts above 3 A on that cable. The current levels and the SOP′ message rules are verify against spec.</p>
 
     <h2 id="state-machines">6. Policy engine state machines</h2>
-    <p>The policy engine for each role is a state machine. The source side covers the capabilities send, the request negotiation, the supply transition, and the ready state. The sink side covers waiting for capabilities, evaluating and selecting a capability, the supply transition, and the ready state. Both sides have error states that lead to Hard Reset or Soft Reset. Hard Reset returns the supply to the default and the power contract is lost. Soft Reset resets the protocol state but keeps the contract. The state names used above are from the specification, and the transitions for each state, the timers, and the reset rules are verify against spec.</p>
+    <p>The policy engine for each role is a state machine. The source side covers the capabilities send, the request negotiation, the supply transition, and the ready state. The sink side covers waiting for capabilities, evaluating and selecting a capability, the supply transition, and the ready state. Both sides have error states that lead to Hard Reset or Soft Reset. A Hard Reset cycles VBUS through vSafe0V and back to vSafe5V, and the power contract is lost. A Soft Reset resets the protocol state but keeps the contract. The state names below are as recalled from the specification and are not checked against it. Every row, and the timers and reset rules, is verify against spec.</p>
+    <table>
+      <thead>
+        <tr><th>State</th><th>Role</th><th>Entry event</th><th>Exit event</th><th>Next state</th><th>Mark</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>SourceStartup</td><td>Source</td><td>Port attaches as a source</td><td>Startup complete</td><td>SourceSendCapabilities</td><td>verify against spec</td></tr>
+        <tr><td>SourceSendCapabilities</td><td>Source</td><td>Startup complete, or Get_Source_Cap received</td><td>Request received</td><td>SourceNegotiateCapability</td><td>verify against spec</td></tr>
+        <tr><td>SourceNegotiateCapability</td><td>Source</td><td>Request received</td><td>Request checked against offered PDOs</td><td>SourceTransitionSupply after Accept, or SourceReady after Reject</td><td>verify against spec</td></tr>
+        <tr><td>SourceTransitionSupply</td><td>Source</td><td>Accept sent</td><td>New VBUS level stable</td><td>SourceReady after PS_RDY sent</td><td>verify against spec</td></tr>
+        <tr><td>SourceReady</td><td>Source</td><td>PS_RDY sent</td><td>Next message received, or a reset</td><td>Stays in SourceReady, or a reset state</td><td>verify against spec</td></tr>
+        <tr><td>SourceHardReset</td><td>Source</td><td>Hard Reset sent or received</td><td>VBUS off to vSafe0V, then vSafe5V restored</td><td>SourceStartup</td><td>verify against spec</td></tr>
+        <tr><td>SinkStartup</td><td>Sink</td><td>Port attaches as a sink</td><td>Startup complete</td><td>SinkWaitForCapabilities</td><td>verify against spec</td></tr>
+        <tr><td>SinkWaitForCapabilities</td><td>Sink</td><td>Startup complete</td><td>Source_Capabilities received</td><td>SinkEvaluateCapability</td><td>verify against spec</td></tr>
+        <tr><td>SinkEvaluateCapability</td><td>Sink</td><td>Source_Capabilities received</td><td>Sink picks a PDO and builds the RDO</td><td>SinkSelectCapability</td><td>verify against spec</td></tr>
+        <tr><td>SinkSelectCapability</td><td>Sink</td><td>PDO chosen</td><td>Request sent, then Accept or Reject received</td><td>SinkTransitionSink after Accept, or SinkReady after Reject</td><td>verify against spec</td></tr>
+        <tr><td>SinkTransitionSink</td><td>Sink</td><td>Accept received</td><td>PS_RDY received</td><td>SinkReady</td><td>verify against spec</td></tr>
+        <tr><td>SinkReady</td><td>Sink</td><td>PS_RDY received</td><td>Next message received, or a reset</td><td>Stays in SinkReady, or a reset state</td><td>verify against spec</td></tr>
+        <tr><td>SinkHardReset</td><td>Sink</td><td>Hard Reset sent or received</td><td>VBUS cycle complete</td><td>SinkWaitForCapabilities</td><td>verify against spec</td></tr>
+      </tbody>
+    </table>
     <div class="callout warn">
       <strong>Watch out</strong>
-      A Hard Reset drops VBUS to the default level and restarts the negotiation from the beginning. A test or a load that triggers a Hard Reset will look like a power glitch on a scope, so log the PD messages with the voltage trace before you blame the supply.
+      A Hard Reset takes VBUS off, drops it to vSafe0V, then restores it to vSafe5V, and negotiation starts again from the default contract. The sequence and timing are verify against spec. A test or a load that triggers a Hard Reset will look like a power glitch on a scope, so log the PD messages with the voltage trace before you blame the supply.
     </div>
 
     <h2 id="key-numbers">7. Key numbers</h2>

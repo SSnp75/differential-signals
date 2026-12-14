@@ -143,8 +143,22 @@
         <text x="340" y="190" font-size="12" text-anchor="middle" fill="#b45309">Detach: CC returns to the open level, back to unattached</text>
         <text x="20" y="40" font-size="12" fill="#5b6676">Simplified. Only the main states are drawn. Full transitions: verify against spec.</text>
       </svg>
-      <figcaption>Simplified source-side attach and detach. The full state machine has more states for error handling and dual-role operation, and each transition is verify against spec.</figcaption>
+      <figcaption>Simplified source-side attach and detach. The figure omits the AttachWait and TryWait states, which the table below lists. Each transition is verify against spec.</figcaption>
     </figure>
+    <table>
+      <thead>
+        <tr><th>State</th><th>Role</th><th>Entry condition</th><th>Exit condition</th><th>Debounce timer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Unattached.SRC</td><td>Source</td><td>Power-up, or detach. Rp on CC1 and CC2</td><td>Rd seen on one CC pin</td><td>None listed (verify against spec)</td></tr>
+        <tr><td>AttachWait.SRC</td><td>Source</td><td>Rd seen on one CC pin</td><td>Rd stable for the debounce time goes to Attached.SRC. Rd lost goes back to Unattached.SRC</td><td>tCCDebounce (verify against spec)</td></tr>
+        <tr><td>Attached.SRC</td><td>Source</td><td>Attach debounce complete</td><td>CC open, or VBUS removed, goes to Unattached.SRC</td><td>Detach debounce, name and value verify against spec</td></tr>
+        <tr><td>Unattached.SNK</td><td>Sink</td><td>Power-up, or detach. Rd on CC1 and CC2</td><td>Rp seen on one CC pin</td><td>None listed (verify against spec)</td></tr>
+        <tr><td>AttachWait.SNK</td><td>Sink</td><td>Rp seen on one CC pin</td><td>Rp stable for the debounce time goes to Attached.SNK. Rp lost goes back to Unattached.SNK</td><td>tCCDebounce (verify against spec)</td></tr>
+        <tr><td>Attached.SNK</td><td>Sink</td><td>Attach debounce complete</td><td>Rp removed goes to Unattached.SNK</td><td>Detach debounce, name and value verify against spec</td></tr>
+        <tr><td>TryWait.SNK, Try.SRC</td><td>Dual-role</td><td>Try states entered during dual-role attach</td><td>Outcome of the try, then the attached or unattached state</td><td>Try timers, names and values verify against spec</td></tr>
+      </tbody>
+    </table>
     <div class="callout warn">
       <strong>Watch out</strong>
       A USB-C port can enumerate a device and still advertise the wrong current. A sink with the wrong Rd, or a source with an Rp level below what the sink needs, can draw more current than the source offers, and the source may remove VBUS or throttle the sink.
@@ -193,7 +207,7 @@
     <ul>
       <li><strong>Four DisplayPort lanes:</strong> all high-speed lanes carry DisplayPort, and USB 3.x is not active. The pin assignment is one of the named assignments in the VESA document.</li>
       <li><strong>Two DisplayPort lanes with USB 3.2:</strong> two lanes carry DisplayPort and two carry SuperSpeed. The link rate for the USB side then depends on the remaining lanes.</li>
-      <li><strong>Sideband:</strong> the AUX channel and HPD signal use the sideband pins, so they are not on the high-speed lanes.</li>
+      <li><strong>Sideband:</strong> the AUX channel uses the SBU pins. HPD is not on SBU. It is carried on a dedicated contact of the DisplayPort pin assignment, and the contact and assignment letters are verify against spec.</li>
     </ul>
     <p>The lane allocation must match on both ends before the DisplayPort link trains. The exact pin assignment letters and the lane rules are verify against spec.</p>
 

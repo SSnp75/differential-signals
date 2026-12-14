@@ -133,9 +133,9 @@
     </ul>
 
     <h2 id="isochronous">5. Isochronous transfers</h2>
-    <p>Isochronous transfers carry streams such as audio and video. The host reserves bandwidth for each isochronous endpoint when the configuration is set. Each service interval, the host sends or receives one set of packets for that endpoint. A lost isochronous packet is not retried, because a retry would arrive too late to play.</p>
+    <p>Isochronous transfers carry streams such as audio and video. The host reserves bandwidth for each isochronous endpoint when it selects an alternate setting that has isochronous endpoints (Set Interface, verify against spec). Each service interval, the host sends or receives one set of packets for that endpoint. A lost isochronous packet is not retried, because a retry would arrive too late to play.</p>
     <ul>
-      <li><strong>Guaranteed bandwidth:</strong> the bandwidth is reserved at configuration time. If the bus cannot reserve it, the alternate setting with less bandwidth is used (verify against spec for the selection rule).</li>
+      <li><strong>Guaranteed bandwidth:</strong> the bandwidth is reserved when the alternate setting is selected with Set Interface. If the reservation fails, the host can select an alternate setting with less bandwidth (verify against spec for the selection and failure rule).</li>
       <li><strong>Service interval:</strong> the endpoint's interval field sets how often data moves. It is measured in the same bus-interval units as interrupt transfers (verify against spec).</li>
       <li><strong>Bounded latency:</strong> the delay from the data source to the bus is fixed by the service interval plus the buffering in the device. Buffer depth sets the real latency (verify against spec for the buffering rules).</li>
       <li><strong>No retry:</strong> errors show up as missing or corrupt packets. The device must hide or conceal the gap, for example by repeating the previous sample.</li>

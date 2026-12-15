@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compliance and Validation | Differential Signals</title>
+  <meta name="description" content="USB-IF compliance methodology for USB 3.x: electrical and protocol tests, signal integrity, eye mask, jitter, and receiver testing, with the specifications named.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>Compliance and Validation</h1>
+    <p>USB-IF compliance decides whether a USB 3.x device or host may carry the logo. The test suite covers the electrical behavior of the transmitter and receiver, the protocol behavior of the link and the transactions, and the signal margin on a calibrated fixture. This page explains how those tests are organized and what the numbers mean. It cites the Specification, Revision 1.1 of USB 3.2 (June 2022), and the usb.org compliance documents by name. Limits and chapter numbers are marked where they need checking against the documents.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-pd.html">&larr; Previous: USB Power Delivery</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-debug.html">Next: USB Debugging &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#methodology">USB-IF compliance methodology</a></li>
+        <li><a href="#electrical">Electrical compliance tests</a></li>
+        <li><a href="#protocol">Protocol compliance tests</a></li>
+        <li><a href="#si">Signal integrity validation</a></li>
+        <li><a href="#eye-mask">Eye mask testing</a></li>
+        <li><a href="#jitter">Jitter testing</a></li>
+        <li><a href="#receiver">Receiver testing</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="methodology">1. USB-IF compliance methodology</h2>
+    <p>A product that claims a USB 3.x or USB 2.0 capability is tested against the compliance test specification (CTS) for that capability. The USB-IF program sets which CTS applies, which tool version runs it, and what a passing report must contain. Check the current program rules for certification steps (verify against spec).</p>
+    <ul>
+      <li><strong>Electrical tests:</strong> measure the transmitter output and the receiver tolerance at the connector reference point, through a calibrated fixture.</li>
+      <li><strong>Protocol tests:</strong> check link training, ordered sets, link commands, packets, descriptors, and transaction behavior, including the error responses.</li>
+      <li><strong>Functional tests:</strong> exercise device behavior at the class and host level. These are separate from the electrical and protocol tests and are not covered in detail here.</li>
+    </ul>
+    <p>Several tests need the device in a defined test mode that emits the CTS patterns on request. The entry method is set by the specification (verify against spec). A device that does not enter test mode cannot run the electrical tests as written.</p>
+    <p>The compliance documents named on usb.org include the USB 3.x device and host verification suite (USB3CV), the xHCI controller verification suite (XHCICV), and the XHSETT 3.0.1.0 test tool. The exact role of each tool is set by its own document (verify against spec).</p>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 230" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Compliance test setup: device under test, fixture, scope or BERT, and analysis PC</title>
+        <rect x="15" y="70" width="130" height="80" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="80" y="103" font-size="14" text-anchor="middle" fill="#0f1b2d">Device under</text>
+        <text x="80" y="123" font-size="14" text-anchor="middle" fill="#0f1b2d">test (DUT)</text>
+        <rect x="185" y="70" width="130" height="80" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="250" y="103" font-size="14" text-anchor="middle" fill="#0f1b2d">USB-IF test</text>
+        <text x="250" y="123" font-size="14" text-anchor="middle" fill="#0f1b2d">fixture</text>
+        <rect x="355" y="30" width="130" height="80" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="420" y="63" font-size="14" text-anchor="middle" fill="#0f1b2d">Scope or</text>
+        <text x="420" y="83" font-size="14" text-anchor="middle" fill="#0f1b2d">BERT</text>
+        <rect x="355" y="120" width="130" height="80" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="420" y="153" font-size="14" text-anchor="middle" fill="#0f1b2d">Protocol</text>
+        <text x="420" y="173" font-size="14" text-anchor="middle" fill="#0f1b2d">analyzer</text>
+        <rect x="500" y="70" width="125" height="80" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="562" y="103" font-size="14" text-anchor="middle" fill="#0f1b2d">Analysis PC</text>
+        <text x="562" y="123" font-size="13" text-anchor="middle" fill="#5b6676">CTS software</text>
+        <line x1="145" y1="110" x2="185" y2="110" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="315" y1="95" x2="355" y2="70" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="315" y1="125" x2="355" y2="150" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="485" y1="70" x2="500" y2="100" stroke="#5b6676" stroke-width="2"/>
+        <line x1="485" y1="160" x2="500" y2="130" stroke="#5b6676" stroke-width="2"/>
+        <text x="320" y="216" font-size="12" text-anchor="middle" fill="#5b6676">Fixture loss is removed by de-embedding. Analyzer and scope share the capture clock (verify against spec).</text>
+      </svg>
+      <figcaption>Typical compliance setup. The DUT drives or receives through the USB-IF fixture, and the instruments and analysis PC record the result.</figcaption>
+    </figure>
+
+    <h2 id="electrical">2. Electrical compliance tests</h2>
+    <p>Electrical tests check the transmitter and receiver as analog circuits. The transmitter tests measure output voltage levels, de-emphasis, the eye, and jitter, each under a defined CTS pattern. The receiver tests apply a stressed signal to the device and check that it still links with the required bit error rate (section 7).</p>
+    <ul>
+      <li><strong>Pattern control:</strong> the CTS fixes the pattern and the de-emphasis setting for each test. Changing either changes the result, so record both.</li>
+      <li><strong>Reference point:</strong> results are referred to the connector reference plane. The fixture and cable between the DUT and the instrument are removed by de-embedding, which uses a calibration file (verify against spec for the required procedure).</li>
+      <li><strong>Bandwidth:</strong> the instrument bandwidth and the filter used for jitter analysis are specified in the CTS. Using a different setting moves the measured numbers.</li>
+      <li><strong>Low-speed and other families:</strong> the USB 2.0 Electrical CTS (v1.08) and the USB4 Electrical CTS (v1.04) define their own electrical tests. Do not apply SuperSpeed limits to them.</li>
+    </ul>
+
+    <h2 id="protocol">3. Protocol compliance tests</h2>
+    <p>Protocol tests check that the device behaves correctly on the wire. A protocol analyzer or the test tool captures the traffic, and the result is compared with the required behavior for each test case.</p>
+    <ul>
+      <li><strong>Link level:</strong> LTSSM transitions, training ordered sets, link commands, and the LPM handshake. The state-by-state reference is on the LTSSM page.</li>
+      <li><strong>Transaction level:</strong> packet framing, CRC, sequence numbers, retry and acknowledgment behavior, and the response to malformed input.</li>
+      <li><strong>Descriptor level:</strong> device, configuration, interface, endpoint, BOS, and companion descriptors, checked against the length and field rules in the specification (verify against spec).</li>
+      <li><strong>Error cases count:</strong> a test passes only if the device handles an error case correctly. A device that works only when every packet is good does not pass.</li>
+    </ul>
+
+    <h2 id="si">4. Signal integrity validation</h2>
+    <p>Signal integrity validation asks whether the margin holds on the real channel, not only on the fixture. It follows the chain from the transmitter to the receiver and records the margin at each step.</p>
+    <ol class="steps">
+      <li class="step"><h3>Characterize the channel</h3><p>Record the insertion loss and return loss of the cable, connectors, adapters, and any board traces in the path. Keep the list, because the margin result depends on it.</p></li>
+      <li class="step"><h3>Confirm the transmitter settings</h3><p>Check the de-emphasis and preset values the device uses at the rate under test. The equalization training selects these values on a live link.</p></li>
+      <li class="step"><h3>Measure the eye at the receiver</h3><p>Capture the eye with the CTS pattern, and measure the eye height and width against the mask (section 5).</p></li>
+      <li class="step"><h3>Count errors on the link</h3><p>Run the BERT for the required number of bits and record the error count. A zero-error run is only meaningful if its length meets the BER target (section 7).</p></li>
+    </ol>
+    <p>A margin that passes on a clean cable and fails on the production cable points to the channel, not the silicon. Report both results with the channel description.</p>
+
+    <h2 id="eye-mask">5. Eye mask testing</h2>
+    <p>An eye mask is a polygon drawn in the voltage-time plane. The transmitter eye must stay outside the mask. The mask shape, the number of allowed hits, and the sample count come from the CTS (verify against spec). The mask in figure 2 is a generic outline for explaining the margin notation. It is not the USB-IF mask.</p>
+    <ul>
+      <li><strong>Hits:</strong> the number of waveform samples that fall inside the mask. A passing transmitter has no hits, or the number allowed by the CTS (verify against spec).</li>
+      <li><strong>Margin:</strong> how far the mask can be moved or scaled before the first hit. Record the margin in time and in voltage, not only pass or fail.</li>
+      <li><strong>Acquisition length:</strong> the capture must cover enough unit intervals to reach the hit ratio the CTS requires. A short capture can pass a mask that a long one fails.</li>
+    </ul>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 300" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Generic eye opening with an illustrative mask and margin notation</title>
+        <polygon points="60,150 160,40 360,40 460,150 360,260 160,260" fill="#eef5fc" stroke="#0b5cad" stroke-width="2.5"/>
+        <polygon points="120,150 185,85 335,85 400,150 335,215 185,215" fill="#fdf4e7" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4"/>
+        <line x1="260" y1="40" x2="260" y2="85" stroke="#0f1b2d" stroke-width="1.5"/>
+        <line x1="255" y1="40" x2="265" y2="40" stroke="#0f1b2d" stroke-width="1.5"/>
+        <line x1="255" y1="85" x2="265" y2="85" stroke="#0f1b2d" stroke-width="1.5"/>
+        <text x="270" y="66" font-size="12" fill="#0f1b2d">vertical margin</text>
+        <line x1="60" y1="150" x2="120" y2="150" stroke="#0f1b2d" stroke-width="1.5"/>
+        <line x1="60" y1="144" x2="60" y2="156" stroke="#0f1b2d" stroke-width="1.5"/>
+        <line x1="120" y1="144" x2="120" y2="156" stroke="#0f1b2d" stroke-width="1.5"/>
+        <text x="62" y="140" font-size="12" fill="#0f1b2d">horizontal</text>
+        <text x="62" y="128" font-size="12" fill="#0f1b2d">margin</text>
+        <text x="480" y="60" font-size="13" fill="#0b5cad">Eye opening (measured)</text>
+        <text x="480" y="82" font-size="13" fill="#b45309">Mask (illustrative)</text>
+        <text x="480" y="104" font-size="12" fill="#5b6676">Hits: samples inside</text>
+        <text x="480" y="122" font-size="12" fill="#5b6676">the mask outline</text>
+        <text x="320" y="290" font-size="12" text-anchor="middle" fill="#5b6676">Time across the unit interval. Mask shape and limits: verify against spec.</text>
+      </svg>
+      <figcaption>Eye mask notation. The margin is the distance from the mask edge to the measured eye edge. The mask here is a generic shape, not the USB-IF mask.</figcaption>
+    </figure>
+
+    <h2 id="jitter">6. Jitter testing</h2>
+    <p>Jitter is the timing error of the edges. The CTS splits it into two parts. Random jitter (RJ) is unbounded and usually modeled as Gaussian. Deterministic jitter (DJ) is bounded and comes from sources such as data-dependent effects, crosstalk, and reference clock spurs. The total jitter at a given BER is estimated from the dual-Dirac model.</p>
+    <ul>
+      <li><strong>Total jitter at BER:</strong> TJ(BER) = DJ + 2 &times; Q(BER) &times; RJ. At 10 Gb/s and BER 1e-12, Q is about 7.03, so TJ is about DJ + 14.07 &times; RJ (derived, approximate).</li>
+      <li><strong>Spread-spectrum clocking:</strong> Gen 1 may use SSC. The CTS states whether SSC is on for each test. The modulation adds a low-frequency, deterministic component, so the analysis must account for it (verify against spec).</li>
+      <li><strong>Filtering:</strong> the jitter result depends on the clock recovery and filter used in the analysis. Use the reference filter the CTS defines.</li>
+      <li><strong>Unit interval:</strong> at 10 Gb/s one unit interval is 100 ps, so a 10 ps change in total jitter is a tenth of a UI (derived).</li>
+    </ul>
+
+    <h2 id="receiver">7. Receiver testing</h2>
+    <p>Receiver tests check that the device tolerates a stressed signal. A BERT drives a signal with defined amplitude, jitter, and channel loss into the DUT, and the DUT's errors are counted. The stress levels and the BER limit come from the CTS (verify against spec).</p>
+    <ul>
+      <li><strong>Stress calibration:</strong> the stressed signal is calibrated at the DUT reference point before the DUT is connected. Without calibration, the test does not apply the stress that the specification describes.</li>
+      <li><strong>Error reporting:</strong> the DUT may count errors in a loopback mode or report them through the test tool. Record which method the CTS uses (verify against spec).</li>
+      <li><strong>Bit count:</strong> for a BER target, the zero-error run must be long enough. The rule of three gives 3 / BER bits for 95 percent confidence, so about 3e12 bits at 1e-12 (derived). At 10 Gb/s on one lane, that is about 300 s before encoding overhead (derived).</li>
+    </ul>
+
+    <h2 id="key-numbers">8. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Unit interval at 10 Gb/s</td><td>100 ps</td><td>derived: 1 / 10 Gb/s</td></tr>
+        <tr><td>Q at BER 1e-12</td><td>about 7.03</td><td>derived: Gaussian tail, approximate</td></tr>
+        <tr><td>TJ multiplier on RJ at BER 1e-12</td><td>about 14.07</td><td>derived: 2 &times; Q(1e-12)</td></tr>
+        <tr><td>Bits for zero-error run at 95 percent confidence, BER 1e-12</td><td>about 3e12</td><td>derived: 3 / BER</td></tr>
+        <tr><td>Run time for that count on one 10 Gb/s lane</td><td>about 300 s</td><td>derived: 3e12 / 10e9 bit/s, no encoding overhead</td></tr>
+        <tr><td>USB3CV and XHCICV compliance test specifications</td><td>November 2026 package</td><td>usb.org document list, verify against spec for the version in use</td></tr>
+        <tr><td>XHSETT test tool</td><td>3.0.1.0</td><td>usb.org document list</td></tr>
+        <tr><td>USB 2.0 Electrical Compliance Test Specification</td><td>v1.08</td><td>usb.org document list</td></tr>
+        <tr><td>USB4 Electrical Compliance Test Specification</td><td>v1.04</td><td>usb.org document list</td></tr>
+        <tr><td>Mask and jitter limits</td><td>not given on this page</td><td>verify against spec</td></tr>
+        <tr><td>BER limit for receiver testing</td><td>not given on this page</td><td>verify against spec</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">9. Common errors</h2>
+    <div class="mistake">
+      <h3>Using a fixture that is not the USB-IF fixture</h3>
+      <p class="why">A homemade or lab fixture has its own loss and reflections. The eye and jitter numbers shift, and the result does not count for certification.</p>
+      <div class="fix"><strong>Fix:</strong> Use the fixture the CTS names, and record its ID and calibration state in the report.</div>
+    </div>
+    <div class="mistake">
+      <h3>Running a CTS version other than the one the program requires</h3>
+      <p class="why">Patterns, limits, and procedures change between versions. A pass on an older version may not carry over.</p>
+      <div class="fix"><strong>Fix:</strong> Confirm the version the program requires before the run, and write the version on every report.</div>
+    </div>
+    <div class="mistake">
+      <h3>Skipping fixture de-embedding</h3>
+      <p class="why">The measured eye includes the fixture loss. The eye looks closed even when the device output is good.</p>
+      <div class="fix"><strong>Fix:</strong> Apply the de-embedding file for the fixture before reading the mask or jitter result. Verify the procedure against the CTS.</div>
+    </div>
+    <div class="mistake">
+      <h3>Testing without the device test mode</h3>
+      <p class="why">Without test mode, the device sends normal traffic. The electrical result then reflects random data, not the worst-case CTS pattern.</p>
+      <div class="fix"><strong>Fix:</strong> Enter test mode as the specification describes, and confirm the pattern on the scope before taking any measurement.</div>
+    </div>
+
+    <h2 id="specs">10. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022). Transmitter and receiver electrical chapters, and the compliance chapter (chapter names verify against spec).</li>
+      <li>USB3CV and XHCICV Compliance Test Specifications, usb.org document list, 2026 package. Chapter and test names verify against spec.</li>
+      <li>XHSETT 3.0.1.0 test tool, usb.org document list. Tool scope verify against spec.</li>
+      <li>USB 2.0 Electrical Compliance Test Specification, v1.08, usb.org document list.</li>
+      <li>USB4 Electrical Compliance Test Specification, v1.04, usb.org document list.</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-pd.html">&larr; Previous: USB Power Delivery</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-debug.html">Next: USB Debugging &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

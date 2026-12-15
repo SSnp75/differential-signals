@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USB Debugging | Differential Signals</title>
+  <meta name="description" content="Expert USB 3.x debugging: protocol analyzer capture, enumeration and link training failures, LTSSM tracing, signal integrity, and firmware checks.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>USB Debugging</h1>
+    <p>USB 3.x failures fall into a few groups: the device never enumerates, the link never trains to the expected speed, the link trains but drops under load, or the firmware or driver misreads a correct link. A protocol analyzer separates these groups by showing the raw link states, ordered sets, and transactions in time order. This page covers capture setup, the two common failure families, LTSSM tracing, signal integrity checks, and firmware checks. Protocol references are the USB 3.2 Specification, Revision 1.1 (June 2022), and the USB 2.0 Specification, Revision 2.0. Chapter names and timers are marked where they need checking.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-compliance.html">&larr; Previous: Compliance and Validation</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-silicon-validation.html">Next: Silicon Validation &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#analyzer">Protocol analyzer usage</a></li>
+        <li><a href="#teledyne">Teledyne LeCroy analyzers</a></li>
+        <li><a href="#ellisys">Ellisys analyzers</a></li>
+        <li><a href="#enumeration">Enumeration failures</a></li>
+        <li><a href="#training">Link training failures</a></li>
+        <li><a href="#ltssm">LTSSM debugging</a></li>
+        <li><a href="#si">Signal integrity debugging</a></li>
+        <li><a href="#firmware">Firmware debugging</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="analyzer">1. Protocol analyzer usage</h2>
+    <p>A protocol analyzer records the link at the symbol or packet level and decodes it. It is the main tool for separating a link problem from a software problem. Set it up before the failure occurs, because a power cycle or a re-plug clears the state you want to see.</p>
+    <ul>
+      <li><strong>Capture point:</strong> an interposer or inline analyzer sits between the host and device, or between the device and a hub. Every added connector changes the signal, so the analyzer adds its own loss and reflection to the path (verify against spec for the vendor limit).</li>
+      <li><strong>Both directions:</strong> capture the transmit and receive sides of the link together. A single-side capture cannot show whether a missing packet was never sent or never received.</li>
+      <li><strong>Time base:</strong> align the capture on the link state changes. Ordered sets and LFPS are the anchors for training, and transactions are the anchors for enumeration.</li>
+      <li><strong>Raw view first:</strong> read the symbols, then the decoded packets. The decode layer can hide a framing error that the raw symbol view shows.</li>
+    </ul>
+    <figure class="figure">
+      <svg viewBox="0 0 640 220" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Analyzer placement between host and device through an interposer</title>
+        <rect x="15" y="70" width="120" height="80" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="75" y="103" font-size="14" text-anchor="middle" fill="#0f1b2d">Host</text>
+        <text x="75" y="123" font-size="13" text-anchor="middle" fill="#5b6676">controller</text>
+        <rect x="185" y="70" width="130" height="80" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="250" y="103" font-size="14" text-anchor="middle" fill="#0f1b2d">Interposer</text>
+        <text x="250" y="123" font-size="13" text-anchor="middle" fill="#5b6676">probe point A</text>
+        <rect x="365" y="70" width="110" height="80" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="420" y="103" font-size="14" text-anchor="middle" fill="#0f1b2d">Analyzer</text>
+        <text x="420" y="123" font-size="13" text-anchor="middle" fill="#5b6676">both sides</text>
+        <rect x="505" y="70" width="120" height="80" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="565" y="103" font-size="14" text-anchor="middle" fill="#0f1b2d">Device</text>
+        <text x="565" y="123" font-size="13" text-anchor="middle" fill="#5b6676">under test</text>
+        <line x1="135" y1="110" x2="185" y2="110" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="315" y1="110" x2="365" y2="110" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="475" y1="110" x2="505" y2="110" stroke="#0b5cad" stroke-width="2.5"/>
+        <text x="320" y="185" font-size="12" text-anchor="middle" fill="#5b6676">Probe point A: the interposer tap feeds the analyzer.</text>
+        <text x="320" y="205" font-size="12" text-anchor="middle" fill="#5b6676">Keep the interposer and cable in the captured path, and record them.</text>
+      </svg>
+      <figcaption>Capture topology. The interposer is part of the channel, so its loss and reflections are part of what the capture shows.</figcaption>
+    </figure>
+
+    <h2 id="teledyne">2. Teledyne LeCroy analyzers</h2>
+    <p>Teledyne LeCroy makes USB protocol analyzer families for SuperSpeed and USB 2.0 capture. Use the vendor documentation for the setup, trigger, and decode options of the specific family you own. Model-specific values such as capture depth and interposer loss are not given on this page.</p>
+    <ul>
+      <li><strong>Trigger on link events:</strong> set triggers on LTSSM state entry, reset, or a chosen ordered set, so the capture starts before the failure.</li>
+      <li><strong>Capture depth:</strong> the buffer is finite. A long idle period before a failure fills the buffer with nothing useful, so set the trigger, not a long manual record.</li>
+      <li><strong>Protocol checks:</strong> the decoder flags framing, CRC, and sequence errors. Read the flagged events, then check the raw symbols around each one.</li>
+    </ul>
+
+    <h2 id="ellisys">3. Ellisys analyzers</h2>
+    <p>Ellisys makes USB analyzer families that also capture SuperSpeed and USB 2.0 traffic. The setup pattern is the same as for other analyzers: place the probe point, trigger on the link event, and decode in time order. Use the vendor documentation for the options of your family.</p>
+    <ul>
+      <li><strong>Timing:</strong> compare the capture timestamps with the host log timestamps, so a transaction in the analyzer can be matched to a driver event. The clock offset between the two must be known (verify against spec for the vendor's time sync method).</li>
+      <li><strong>Transaction view:</strong> the transaction decode groups packets into requests and responses. Use it for enumeration, and use the raw view for link problems.</li>
+    </ul>
+
+    <h2 id="enumeration">4. Enumeration failures</h2>
+    <p>Enumeration starts with a reset, then a series of control transfers on the default address. In USB 2.0 terms, the host reads the device descriptor first with a short request, sets the address, and reads the full descriptors. A SuperSpeed device also reads the BOS and the SuperSpeed capability before it settles on the rate (verify against spec for the exact request order).</p>
+    <ul>
+      <li><strong>No reset or no response:</strong> the D+ or D- pull-up is absent or wrong, so the host never sees the device. Check the pull-up on the USB 2.0 pair first.</li>
+      <li><strong>Short first read:</strong> the host reads a short first descriptor, then fails to read the full length. A wrong length field or a bMaxPacketSize0 mismatch usually causes this (verify against spec for the field rules).</li>
+      <li><strong>Wrong total length:</strong> wTotalLength in the configuration descriptor does not match the bytes returned. The host reads too little or too much and rejects the configuration.</li>
+      <li><strong>Address set failure:</strong> the device does not accept the new address, so later requests go to the wrong device or to none.</li>
+    </ul>
+    <p>Read the analyzer transaction view from the reset onward. The first request that gets no response, or a wrong response, is usually the fault.</p>
+
+    <h2 id="training">5. Link training failures</h2>
+    <p>Link training is the SuperSpeed step between the physical connection and data transfer. The link fails here when the LFPS handshake, the training ordered sets, or the equalization step does not complete. A failed SuperSpeed training often leaves the device usable at USB 2.0 speed, which hides the fault.</p>
+    <ul>
+      <li><strong>No LFPS on the pair:</strong> the transmitter does not send LFPS, or the probe point is on the wrong pair set. Check the orientation and the active pair set first.</li>
+      <li><strong>Training loops:</strong> the link goes back to polling or recovery repeatedly. Look at which ordered set is missing or which preset the two ends disagree on.</li>
+      <li><strong>Falls back to a lower speed:</strong> the link trains at a lower rate after a failure. The device still enumerates, so check the negotiated speed in the capture, not only the connection status.</li>
+    </ul>
+
+    <h2 id="ltssm">6. LTSSM debugging</h2>
+    <p>The LTSSM is the state machine that moves the link through detection, polling, training, and operation (see the LTSSM page for the state reference). Debugging it means recording the state sequence with timestamps, then finding the state that repeats, times out, or leads to an error transition.</p>
+    <ol class="steps">
+      <li class="step"><h3>Capture the state sequence</h3><p>Record every state entry and exit with its timestamp, from the reset that starts the failure.</p></li>
+      <li class="step"><h3>Find the loop or timeout</h3><p>Note the state that repeats, and measure how long the link stays there. Compare the time with the timeout in the specification (verify against spec, see the LTSSM page).</p></li>
+      <li class="step"><h3>Check the entry condition</h3><p>For each repeated state, confirm the condition that the spec requires to leave it, such as receiving a number of ordered sets. Look at the raw symbols for that condition.</p></li>
+      <li class="step"><h3>Check the other end</h3><p>Capture the partner side. A link failure is often a mismatch in what each end sends, not a fault in one end.</p></li>
+    </ol>
+    <p>Hot reset and warm reset cause state transitions that look like failures in a capture. Note any reset in the sequence before deciding a state transition is an error.</p>
+
+    <h2 id="si">7. Signal integrity debugging</h2>
+    <p>When the link trains but drops under load, or the error count rises after a cable change, the fault is often the channel. Measure the signal where the receiver sees it, then check the margin against the mask and the bit error count.</p>
+    <ul>
+      <li><strong>Eye at the receiver:</strong> measure the eye at the receiver pins or through the compliance fixture. An eye that closes only under load points to the channel or to equalization.</li>
+      <li><strong>Channel changes:</strong> swap one element at a time, the cable, the adapter, the hub, and record the error count for each. A change that moves the error count identifies the element.</li>
+      <li><strong>Equalization settings:</strong> check the preset and equalization result the link chose. A preset that works on a short cable can fail on a long one.</li>
+      <li><strong>Reference clock:</strong> check the clock quality if errors appear only at one rate or one temperature. A clock fault looks like a random signal fault.</li>
+    </ul>
+
+    <h2 id="firmware">8. Firmware debugging</h2>
+    <p>Firmware can be the cause of a link failure, or it can hide one. A device that resets its PHY during enumeration, or a controller that mishandles a link event, shows up as a link failure in the analyzer. Use the analyzer to split firmware faults from link faults before changing firmware.</p>
+    <ul>
+      <li><strong>Event log:</strong> log link state changes, reset events, and descriptor responses with timestamps in the device firmware. Match those timestamps with the analyzer capture.</li>
+      <li><strong>Host controller registers:</strong> the xHCI port status and control registers show the link state seen by the host controller. Read them at each failure point (verify against spec for register names and fields in the xHCI revision in use).</li>
+      <li><strong>Descriptor check:</strong> dump the descriptors the device returns and compare them with the lengths and fields in the specification. Malformed descriptors cause enumeration failures that look like link failures.</li>
+      <li><strong>One change at a time:</strong> change one firmware setting, capture again, and compare. A change that fixes a failure without a capture is not yet explained.</li>
+    </ul>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 300" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Decision flow: enumeration failure branch and link training failure branch</title>
+        <rect x="200" y="15" width="240" height="40" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="320" y="40" font-size="14" text-anchor="middle" fill="#0f1b2d">Device fails or runs slowly</text>
+        <line x1="320" y1="55" x2="320" y2="78" stroke="#0b5cad" stroke-width="2"/>
+        <rect x="200" y="78" width="240" height="40" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="320" y="103" font-size="14" text-anchor="middle" fill="#0f1b2d">Does the device enumerate?</text>
+        <line x1="260" y1="118" x2="140" y2="150" stroke="#b45309" stroke-width="2"/>
+        <text x="150" y="138" font-size="12" fill="#b45309">no</text>
+        <line x1="380" y1="118" x2="500" y2="150" stroke="#0b5cad" stroke-width="2"/>
+        <text x="482" y="138" font-size="12" fill="#0b5cad">yes</text>
+        <rect x="30" y="150" width="220" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="140" y="175" font-size="13" text-anchor="middle" fill="#0f1b2d">Enumeration branch</text>
+        <text x="140" y="195" font-size="12" text-anchor="middle" fill="#5b6676">pull-up, first read, address</text>
+        <rect x="390" y="150" width="220" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="500" y="175" font-size="13" text-anchor="middle" fill="#0f1b2d">Is it at the expected speed?</text>
+        <text x="500" y="195" font-size="12" text-anchor="middle" fill="#5b6676">negotiated rate in capture</text>
+        <line x1="500" y1="210" x2="500" y2="232" stroke="#b45309" stroke-width="2"/>
+        <text x="510" y="226" font-size="12" fill="#b45309">no</text>
+        <rect x="390" y="232" width="220" height="50" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="500" y="254" font-size="13" text-anchor="middle" fill="#0f1b2d">Link training branch</text>
+        <text x="500" y="272" font-size="12" text-anchor="middle" fill="#5b6676">LFPS, LTSSM, ordered sets</text>
+        <text x="140" y="240" font-size="12" text-anchor="middle" fill="#5b6676">Use the transaction view</text>
+        <text x="140" y="258" font-size="12" text-anchor="middle" fill="#5b6676">from reset onward</text>
+      </svg>
+      <figcaption>Debug decision flow. Enumeration failures and link training failures are checked on separate branches, because they have different first captures.</figcaption>
+    </figure>
+
+    <h2 id="key-numbers">9. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Interposer insertion loss</td><td>per product</td><td>verify against spec (vendor documentation)</td></tr>
+        <tr><td>Analyzer capture buffer depth</td><td>per product</td><td>verify against spec (vendor documentation)</td></tr>
+        <tr><td>Enumeration retry timing</td><td>not given on this page</td><td>verify against spec, USB 2.0 Specification Rev 2.0, chapter 9</td></tr>
+        <tr><td>LTSSM timeouts</td><td>not given on this page</td><td>verify against spec, USB 3.2 Rev 1.1, LTSSM chapter (see LTSSM page)</td></tr>
+        <tr><td>Port link state fields</td><td>register names not given on this page</td><td>verify against spec, xHCI revision in use</td></tr>
+        <tr><td>Unit interval at 10 Gb/s</td><td>100 ps</td><td>derived: 1 / 10 Gb/s</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">10. Common errors</h2>
+    <div class="mistake">
+      <h3>Using an inline probe that changes the link</h3>
+      <p class="why">An interposer or probe adds loss and reflection to the path. A link that fails with the probe in place may train without it, so the capture shows a fault the product does not have, or hides one.</p>
+      <div class="fix"><strong>Fix:</strong> Record the probe and cable in the path, and confirm the failure with and without the probe where possible.</div>
+    </div>
+    <div class="mistake">
+      <h3>Capturing one side only</h3>
+      <p class="why">A missing packet on one side cannot be placed in time without the other side. The capture then points at the wrong end.</p>
+      <div class="fix"><strong>Fix:</strong> Capture both directions on the same time base before drawing a conclusion.</div>
+    </div>
+    <div class="mistake">
+      <h3>Trusting the decoded view over the raw symbols</h3>
+      <p class="why">The decoder can drop or relabel a framing error. The decoded packet then looks valid when the symbols are not.</p>
+      <div class="fix"><strong>Fix:</strong> Check the raw symbols around every flagged event, and the decode only after that.</div>
+    </div>
+    <div class="mistake">
+      <h3>Power-cycling the device before capturing</h3>
+      <p class="why">A power cycle resets the LTSSM and the controller state. The failure you wanted to debug is gone, and the new capture shows a clean start.</p>
+      <div class="fix"><strong>Fix:</strong> Set the analyzer trigger and capture the failure first. Reset only after the capture is saved.</div>
+    </div>
+
+    <h2 id="specs">11. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022). LTSSM, link training, and enumeration chapters (chapter names verify against spec).</li>
+      <li>USB 2.0 Specification, Revision 2.0. Chapter 9, device framework and enumeration (verify against spec).</li>
+      <li>Extensible Host Controller Interface (xHCI) for USB. Revision in use verify against spec. Port status and control register chapter.</li>
+      <li>Analyzer vendor documentation (Teledyne LeCroy and Ellisys families). No specification revision applies.</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-compliance.html">&larr; Previous: Compliance and Validation</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-silicon-validation.html">Next: Silicon Validation &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

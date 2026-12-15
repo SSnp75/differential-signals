@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Silicon Validation | Differential Signals</title>
+  <meta name="description" content="USB 3.x silicon validation: pre-silicon verification, post-silicon bring-up, compliance pattern generation, BERT testing with PRBS, and oscilloscope correlation.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <h1>Silicon Validation</h1>
+    <p>Silicon validation checks that a USB 3.x PHY and controller work before and after tape-out. Pre-silicon work proves the design in simulation and emulation. Post-silicon work proves the chip on a board, against the same compliance patterns and bit error targets the product must meet. This page covers the flow from simulation to sign-off, compliance pattern generation, BERT testing with PRBS, and oscilloscope correlation. It cites the USB 3.2 Specification, Revision 1.1 (June 2022), and the USB-IF compliance documents by name. Chapter names and targets are marked where they need checking.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-debug.html">&larr; Previous: USB Debugging</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="serdes.html">Next: SerDes Building Blocks &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#flow">Validation flow</a></li>
+        <li><a href="#pre-silicon">Pre-silicon verification</a></li>
+        <li><a href="#post-silicon">Post-silicon validation</a></li>
+        <li><a href="#patterns">Compliance pattern generation</a></li>
+        <li><a href="#bert">BERT testing</a></li>
+        <li><a href="#scope">Oscilloscope validation</a></li>
+        <li><a href="#correlation">Correlation and sign-off</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="flow">1. Validation flow</h2>
+    <p>The flow runs in stages, and each stage hands a defined set of results to the next. A stage that passes with a narrow margin still goes forward, but the margin is recorded so the sign-off decision can weigh it.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 640 170" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Validation flow from pre-silicon through bring-up, post-silicon, compliance, and sign-off</title>
+        <rect x="10" y="50" width="110" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="65" y="78" font-size="13" text-anchor="middle" fill="#0f1b2d">Pre-silicon</text>
+        <text x="65" y="96" font-size="12" text-anchor="middle" fill="#5b6676">sim, emulation</text>
+        <rect x="140" y="50" width="110" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="195" y="78" font-size="13" text-anchor="middle" fill="#0f1b2d">Bring-up</text>
+        <text x="195" y="96" font-size="12" text-anchor="middle" fill="#5b6676">first silicon</text>
+        <rect x="270" y="50" width="110" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="325" y="78" font-size="13" text-anchor="middle" fill="#0f1b2d">Post-silicon</text>
+        <text x="325" y="96" font-size="12" text-anchor="middle" fill="#5b6676">margin, BERT</text>
+        <rect x="400" y="50" width="110" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="455" y="78" font-size="13" text-anchor="middle" fill="#0f1b2d">Compliance</text>
+        <text x="455" y="96" font-size="12" text-anchor="middle" fill="#5b6676">CTS patterns</text>
+        <rect x="520" y="50" width="110" height="60" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="575" y="78" font-size="13" text-anchor="middle" fill="#0f1b2d">Sign-off</text>
+        <text x="575" y="96" font-size="12" text-anchor="middle" fill="#5b6676">margin review</text>
+        <line x1="120" y1="80" x2="140" y2="80" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="250" y1="80" x2="270" y2="80" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="380" y1="80" x2="400" y2="80" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="510" y1="80" x2="520" y2="80" stroke="#0b5cad" stroke-width="2.5"/>
+        <text x="320" y="150" font-size="12" text-anchor="middle" fill="#5b6676">A failure at any stage returns the design to the stage that owns the fault.</text>
+      </svg>
+      <figcaption>Validation flow. Each stage passes a defined result set to the next, and sign-off reviews the recorded margins.</figcaption>
+    </figure>
+
+    <h2 id="pre-silicon">2. Pre-silicon verification</h2>
+    <p>Pre-silicon verification runs the design before a chip exists. It checks the RTL, the protocol logic, and the clock and reset behavior against models of the link partner. Three methods are common, and each finds different faults.</p>
+    <ul>
+      <li><strong>Simulation with protocol verification IP:</strong> drives the link layer and the LTSSM against a model of the partner. It finds sequencing and state-machine faults early.</li>
+      <li><strong>Emulation or FPGA prototype:</strong> runs much longer link tests than simulation can reach, so it finds rare faults in training and recovery.</li>
+      <li><strong>Formal checks:</strong> prove properties of small blocks, such as the elastic buffer pointer logic or the credit counter. They do not replace the link-level tests.</li>
+    </ul>
+    <p>The analog PHY cannot be fully verified in digital simulation. Pre-silicon work covers the digital side, and the analog behavior is checked after tape-out.</p>
+
+    <h2 id="post-silicon">3. Post-silicon validation</h2>
+    <p>Post-silicon validation runs on the chip in the lab. Bring-up comes first: power, clocks, reset, and a basic link to a known-good host or device. Characterization follows, where the team measures margins across voltage, temperature, process corner, and data rate.</p>
+    <ul>
+      <li><strong>Bring-up checklist:</strong> confirm each power rail and reference clock, then confirm the PHY reaches the LFPS and training states on a known-good partner.</li>
+      <li><strong>Margining:</strong> move one parameter at a time, such as the transmit de-emphasis or the receiver equalization, and record the point where the link fails.</li>
+      <li><strong>Corner coverage:</strong> test the slow, typical, and fast corners of the process, and the high and low ends of the supply and temperature range. A design that passes only at the typical corner is not validated.</li>
+    </ul>
+
+    <h2 id="patterns">4. Compliance pattern generation</h2>
+    <p>Compliance patterns are fixed bit sequences that stress the transmitter and receiver in known ways. The USB-IF CTS defines them, and the device must produce or accept them when it enters test mode (verify against spec for each pattern name and its ordered-set content).</p>
+    <ul>
+      <li><strong>Generation in silicon:</strong> the device outputs the pattern from its transmitter when test mode is entered. The pattern is produced by the same transmit path that carries data, so the test checks the real output stage.</li>
+      <li><strong>Generation in the bench:</strong> a pattern generator reproduces the same sequences for receiver testing. Check the generator's sequence against the CTS definition before use.</li>
+      <li><strong>Pattern length:</strong> a compliance pattern is a finite sequence, and it repeats. Measure over the full period the CTS requires, not over a short window.</li>
+    </ul>
+
+    <h2 id="bert">5. BERT testing</h2>
+    <p>A bit error rate tester (BERT) sends a known pattern and counts the bits that come back wrong. The bit error rate is errors divided by bits received. A BERT run measures the error rate at a fixed margin, so it shows how much headroom the link has.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 640 230" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">BERT setup with pattern generator, device loopback, and error counter</title>
+        <rect x="15" y="80" width="130" height="70" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="80" y="110" font-size="13" text-anchor="middle" fill="#0f1b2d">Pattern generator</text>
+        <text x="80" y="130" font-size="12" text-anchor="middle" fill="#5b6676">PRBS source</text>
+        <rect x="200" y="80" width="130" height="70" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="265" y="110" font-size="13" text-anchor="middle" fill="#0f1b2d">DUT</text>
+        <text x="265" y="130" font-size="12" text-anchor="middle" fill="#5b6676">loopback mode</text>
+        <rect x="385" y="80" width="130" height="70" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="450" y="110" font-size="13" text-anchor="middle" fill="#0f1b2d">Error counter</text>
+        <text x="450" y="130" font-size="12" text-anchor="middle" fill="#5b6676">checker, same PRBS</text>
+        <line x1="145" y1="115" x2="200" y2="115" stroke="#0b5cad" stroke-width="2.5"/>
+        <line x1="330" y1="115" x2="385" y2="115" stroke="#0b5cad" stroke-width="2.5"/>
+        <path d="M 265 80 L 265 35 L 450 35 L 450 80" fill="none" stroke="#5b6676" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="357" y="28" font-size="12" text-anchor="middle" fill="#5b6676">returned bits</text>
+        <text x="320" y="200" font-size="12" text-anchor="middle" fill="#5b6676">BER = errors / bits counted. The checker must use the same seed and polarity as the generator.</text>
+        <text x="320" y="218" font-size="12" text-anchor="middle" fill="#5b6676">Loopback mode and its entry method: verify against spec.</text>
+      </svg>
+      <figcaption>BERT loopback setup. The generator and checker share one PRBS definition, and the DUT returns the received bits for counting.</figcaption>
+    </figure>
+    <ul>
+      <li><strong>PRBS patterns:</strong> a pseudo-random bit sequence has a fixed period. PRBS7 repeats every 127 bits, PRBS15 every 32,767 bits, and PRBS31 every 2^31 - 1 bits (derived). A longer period covers more bit combinations, but takes longer to count.</li>
+      <li><strong>Seed and polarity:</strong> generator and checker must start at the same point and use the same polarity. A mismatch shows as a very high error rate that is not a link fault.</li>
+      <li><strong>Run length:</strong> the zero-error run must reach the bit count the BER target needs. At the 1e-12 target, the rule of three requires about 3e12 bits (derived: 3 / BER).</li>
+      <li><strong>Margin sweep:</strong> run the BERT at several equalization or amplitude settings, and find the setting where the error count first rises. That setting gives the margin.</li>
+    </ul>
+
+    <h2 id="scope">6. Oscilloscope validation</h2>
+    <p>An oscilloscope shows the waveform, and the BERT shows the error count. Each one can be wrong in ways the other is not. The scope validates the eye and the timing, and the BERT validates the error rate at the same settings.</p>
+    <ul>
+      <li><strong>Same setup for both:</strong> record the cable, fixture, de-emphasis, and equalization settings for each run. A scope eye and a BERT error count from different setups do not correlate.</li>
+      <li><strong>Eye and timing:</strong> measure the eye height, width, and jitter with the instrument bandwidth the CTS specifies. A bandwidth limit on the scope rounds off the edges and changes the eye.</li>
+      <li><strong>Probe loading:</strong> a probe connected to a live pin adds capacitance and reflection. Confirm the eye with a fixture before trusting a probe result.</li>
+    </ul>
+
+    <h2 id="correlation">7. Correlation and sign-off</h2>
+    <p>Correlation checks that the scope margin predicts the BERT margin. A link that shows a healthy eye but a high error rate points to a measurement problem or an error in the BERT setup. A link that shows a closed eye and zero errors points to a setup that does not stress the link.</p>
+    <ul>
+      <li><strong>Correlate at one setup:</strong> measure the eye and the error rate at the same settings, and check that the two agree on pass or fail.</li>
+      <li><strong>Test more than one corner:</strong> sign-off needs results at each corner in the plan, not only the typical corner.</li>
+      <li><strong>Record the margins:</strong> sign-off uses the margin on each parameter, with the setup used to measure it, not just a pass flag.</li>
+    </ul>
+
+    <h2 id="key-numbers">8. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>PRBS7 period</td><td>127 bits</td><td>derived: 2^7 - 1</td></tr>
+        <tr><td>PRBS15 period</td><td>32,767 bits</td><td>derived: 2^15 - 1</td></tr>
+        <tr><td>PRBS31 period</td><td>2,147,483,647 bits</td><td>derived: 2^31 - 1</td></tr>
+        <tr><td>BER target</td><td>1e-12</td><td>verify against spec</td></tr>
+        <tr><td>Bits for zero-error run, 95 percent confidence, BER 1e-12</td><td>about 3e12</td><td>derived: 3 / BER</td></tr>
+        <tr><td>Run time for that count on one 10 Gb/s lane</td><td>about 300 s</td><td>derived: 3e12 / 10e9 bit/s, no encoding overhead</td></tr>
+        <tr><td>Compliance pattern names and content</td><td>not given on this page</td><td>verify against spec, USB-IF CTS</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">9. Common errors</h2>
+    <div class="mistake">
+      <h3>A BERT run shorter than the BER target needs</h3>
+      <p class="why">A run of 1e9 bits with no errors does not show a 1e-12 error rate. The result looks clean, and the link has not been tested at the target.</p>
+      <div class="fix"><strong>Fix:</strong> Compute the bit count from the BER target with the rule of three, and run at least that many bits before reporting zero errors.</div>
+    </div>
+    <div class="mistake">
+      <h3>PRBS seed or polarity mismatch</h3>
+      <p class="why">The checker expects a different sequence from the generator. Every bit then looks wrong at a high rate, which is easy to blame on the link.</p>
+      <div class="fix"><strong>Fix:</strong> Confirm the seed and polarity on both sides, and check that the error count is near zero on a short back-to-back run before stressing the link.</div>
+    </div>
+    <div class="mistake">
+      <h3>Skipping scope correlation</h3>
+      <p class="why">A BERT pass with no waveform check can hide a distorted eye that a different partner exposes. A scope pass with no BERT run does not prove the error rate.</p>
+      <div class="fix"><strong>Fix:</strong> Measure the eye and the error rate at the same settings, and confirm they agree before sign-off.</div>
+    </div>
+    <div class="mistake">
+      <h3>Testing only one corner</h3>
+      <p class="why">A design that meets the target at the typical corner can fail at the slow corner or at high temperature. The failure appears only in the production range.</p>
+      <div class="fix"><strong>Fix:</strong> Run the margin tests at every corner in the validation plan, and record each margin with its corner.</div>
+    </div>
+
+    <h2 id="specs">10. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022). Transmitter and receiver electrical chapters and the LTSSM chapter (chapter names verify against spec).</li>
+      <li>USB-IF compliance test specification (CTS) for USB 3.x, defining the compliance patterns and test mode. Pattern names verify against spec. The CTS documents are listed on usb.org (see the Compliance and Validation page for the versions).</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-debug.html">&larr; Previous: USB Debugging</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="serdes.html">Next: SerDes Building Blocks &rarr;</a></p>
+    </nav>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

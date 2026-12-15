@@ -113,22 +113,33 @@
     </figure>
 
     <h2 id="teledyne">2. Teledyne LeCroy analyzers</h2>
-    <p>Teledyne LeCroy makes USB protocol analyzer families for SuperSpeed and USB 2.0 capture. Use the vendor documentation for the setup, trigger, and decode options of the specific family you own. Model-specific values such as capture depth and interposer loss are not given on this page.</p>
+    <p>Teledyne LeCroy makes USB protocol analyzer families that capture SuperSpeed and USB 2.0 traffic. Each family decodes the link layer and the transaction layer, and each keeps the raw symbols alongside the decode. The capability categories below are the ones to check in the documentation for the family you own. Every value that depends on the family is marked verify against vendor documentation, and no model is named here.</p>
     <ul>
-      <li><strong>Trigger on link events:</strong> set triggers on LTSSM state entry, reset, or a chosen ordered set, so the capture starts before the failure.</li>
-      <li><strong>Capture depth:</strong> the buffer is finite. A long idle period before a failure fills the buffer with nothing useful, so set the trigger, not a long manual record.</li>
-      <li><strong>Protocol checks:</strong> the decoder flags framing, CRC, and sequence errors. Read the flagged events, then check the raw symbols around each one.</li>
+      <li><strong>LFPS and LTSSM decode:</strong> LFPS bursts and LTSSM state entries decoded with timestamps, so a training attempt can be read state by state (verify against vendor documentation for which states and LFPS types are named).</li>
+      <li><strong>Ordered-set and link-command decode:</strong> training ordered sets and link commands shown by name, with the raw symbols available for each one (verify against vendor documentation for the field-level decode).</li>
+      <li><strong>Transaction decode:</strong> USB 2.0 and USB 3.x transactions grouped into requests, responses, and retries, with the enumeration requests shown in order (verify against vendor documentation for the protocol revisions supported).</li>
+      <li><strong>Symbol capture and error flags:</strong> the raw 8b/10b or 128b/132b symbol view, with framing, disparity, and CRC errors flagged. Confirm which encodings each family flags (verify against vendor documentation).</li>
+      <li><strong>Link-event triggers:</strong> triggers on LTSSM state entry, reset, or a chosen ordered set, with the trigger position set before or after the event (pre- and post-trigger depth, verify against vendor documentation).</li>
+      <li><strong>Timestamps:</strong> capture timestamp resolution and the method used to sync the capture to a host or external clock (verify against vendor documentation for the resolution and the sync method).</li>
+      <li><strong>Capture buffer limits:</strong> the buffer is finite, so its depth in time and in events sets how far back a trigger can see. A long idle period fills the buffer with nothing useful, so use a trigger, not a long manual record. Buffer depth per family is verify against vendor documentation.</li>
+      <li><strong>Filters:</strong> a capture filter saves buffer space, but a filter that drops idle or ordered-set traffic can remove the event that caused the failure. Check which traffic a filter removes before you enable it (verify against vendor documentation for filter options).</li>
     </ul>
+    <p>Use the decode to find the failing event, then read the raw symbols around it before you accept the decoded label.</p>
 
     <h2 id="ellisys">3. Ellisys analyzers</h2>
-    <p>Ellisys makes USB analyzer families that also capture SuperSpeed and USB 2.0 traffic. The setup pattern is the same as for other analyzers: place the probe point, trigger on the link event, and decode in time order. Use the vendor documentation for the options of your family.</p>
+    <p>Ellisys makes USB analyzer families that capture SuperSpeed and USB 2.0 traffic. The setup pattern matches other analyzers: place the probe point, trigger on the link event, and decode in time order. The capability categories below are the ones to check in the documentation for the family you own. Family-specific values are marked verify against vendor documentation, and no model is named here.</p>
     <ul>
-      <li><strong>Timing:</strong> compare the capture timestamps with the host log timestamps, so a transaction in the analyzer can be matched to a driver event. The clock offset between the two must be known (verify against spec for the vendor's time sync method).</li>
-      <li><strong>Transaction view:</strong> the transaction decode groups packets into requests and responses. Use it for enumeration, and use the raw view for link problems.</li>
+      <li><strong>Link-layer decode:</strong> LFPS, LTSSM state changes, and ordered sets shown in time order on one timeline, so the training sequence reads as a single record (verify against vendor documentation for the states and ordered sets decoded).</li>
+      <li><strong>Transaction view:</strong> packets grouped into control, bulk, and interrupt transactions, with per-transaction timing. Use it for enumeration, where the request order matters, and use the raw view for link problems (verify against vendor documentation for the transaction types decoded).</li>
+      <li><strong>Symbol-level view:</strong> raw symbols available beneath the decode for each link event, so a framing or disparity error can be checked against the symbols that caused it (verify against vendor documentation for the encodings covered).</li>
+      <li><strong>Link-event triggers:</strong> triggers on link state, reset, and error events, with the choice of where the capture window starts relative to the trigger (verify against vendor documentation for the trigger list and the window settings).</li>
+      <li><strong>Timestamps:</strong> timestamp resolution, and the method for syncing the analyzer clock to the host log or to an external reference (verify against vendor documentation for both values).</li>
+      <li><strong>Export and correlation:</strong> capture export for comparison with host logs and firmware logs. Confirm the export format and any time-offset handling in the vendor documentation.</li>
+      <li><strong>Capture storage limits:</strong> the storage depth of the capture buffer, which limits the time window that a single trigger can record (verify against vendor documentation for the storage size per family).</li>
     </ul>
 
     <h2 id="enumeration">4. Enumeration failures</h2>
-    <p>Enumeration starts with a reset, then a series of control transfers on the default address. In USB 2.0 terms, the host reads the device descriptor first with a short request, sets the address, and reads the full descriptors. A SuperSpeed device also reads the BOS and the SuperSpeed capability before it settles on the rate (verify against spec for the exact request order).</p>
+    <p>Enumeration runs after the link is up. Link training comes first: LFPS and LTSSM training set the link rate and bring the link to U0. Then the host starts enumeration with a reset and a series of control transfers on the default address. In USB 2.0 terms, the host reads the device descriptor first with a short request, sets the address, and reads the full descriptors. For a SuperSpeed device, the BOS and the SuperSpeed device capability are read in this phase, after the rate is set (verify against spec for the exact request sequence).</p>
     <ul>
       <li><strong>No reset or no response:</strong> the D+ or D- pull-up is absent or wrong, so the host never sees the device. Check the pull-up on the USB 2.0 pair first.</li>
       <li><strong>Short first read:</strong> the host reads a short first descriptor, then fails to read the full length. A wrong length field or a bMaxPacketSize0 mismatch usually causes this (verify against spec for the field rules).</li>
@@ -210,6 +221,8 @@
       <tbody>
         <tr><td>Interposer insertion loss</td><td>per product</td><td>verify against spec (vendor documentation)</td></tr>
         <tr><td>Analyzer capture buffer depth</td><td>per product</td><td>verify against spec (vendor documentation)</td></tr>
+        <tr><td>Teledyne LeCroy capture buffer depth and trigger position</td><td>per family</td><td>verify against vendor documentation (Teledyne LeCroy)</td></tr>
+        <tr><td>Ellisys timestamp resolution and sync method</td><td>per family</td><td>verify against vendor documentation (Ellisys)</td></tr>
         <tr><td>Enumeration retry timing</td><td>not given on this page</td><td>verify against spec, USB 2.0 Specification Rev 2.0, chapter 9</td></tr>
         <tr><td>LTSSM timeouts</td><td>not given on this page</td><td>verify against spec, USB 3.2 Rev 1.1, LTSSM chapter (see LTSSM page)</td></tr>
         <tr><td>Port link state fields</td><td>register names not given on this page</td><td>verify against spec, xHCI revision in use</td></tr>
@@ -237,6 +250,16 @@
       <h3>Power-cycling the device before capturing</h3>
       <p class="why">A power cycle resets the LTSSM and the controller state. The failure you wanted to debug is gone, and the new capture shows a clean start.</p>
       <div class="fix"><strong>Fix:</strong> Set the analyzer trigger and capture the failure first. Reset only after the capture is saved.</div>
+    </div>
+    <div class="mistake">
+      <h3>Teledyne LeCroy: a trigger that fires on the first matching event</h3>
+      <p class="why">A trigger on a common link state fires during a normal training pass, which happens before the failing attempt. The buffer then holds a good training run and the failure falls outside the window.</p>
+      <div class="fix"><strong>Fix:</strong> Qualify the trigger with a preceding condition or a count, if the family supports it, and confirm the captured event is the failing one by its timestamp (verify against vendor documentation for the trigger options).</div>
+    </div>
+    <div class="mistake">
+      <h3>Ellisys: matching analyzer and host timestamps without a known offset</h3>
+      <p class="why">Analyzer and host clocks drift apart. A transaction matched to the wrong driver event sends the investigation to the wrong layer.</p>
+      <div class="fix"><strong>Fix:</strong> Record the clock offset with the sync method in the vendor documentation before matching events across the two logs (verify against vendor documentation for the sync method).</div>
     </div>
 
     <h2 id="specs">11. Specifications cited</h2>

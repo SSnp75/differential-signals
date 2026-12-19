@@ -123,6 +123,33 @@ pre code { background: none; padding: 0; color: inherit; }
   .nav a { padding: 0.5rem 0; }
 }
 
+/* Deep Dive group in the header nav */
+.nav-group { position: relative; }
+.nav-group > summary {
+  color: #d5e2f3;
+  font-size: 0.95rem;
+  padding: 0.3rem 0;
+  cursor: pointer;
+  list-style: none;
+  border-bottom: 2px solid transparent;
+}
+.nav-group > summary::-webkit-details-marker { display: none; }
+.nav-group > summary::after { content: "\25BE"; margin-left: 0.3rem; font-size: 0.8em; }
+.nav-group > summary:hover, .nav-group[open] > summary { color: #fff; }
+.nav-group-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  background: #16243b;
+  border-radius: 8px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.nav-group-list li { margin: 0; }
+@media (min-width: 761px) {
+  .nav-group-list { position: absolute; top: 100%; right: 0; min-width: 17rem; z-index: 20; }
+}
+
 .hero {
   background: linear-gradient(135deg, #0f1b2d 0%, #123a6b 100%);
   color: #fff;

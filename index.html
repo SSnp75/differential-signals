@@ -21,6 +21,34 @@
       <a href="mistakes.html">Common Mistakes</a>
       <a href="best-practices.html">Best Practice</a>
       <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
     </nav>
   </div>
 </header>
@@ -82,6 +110,147 @@
       A differential receiver reads the voltage difference between two wires, V(+) minus V(-). Anything that affects both wires equally cancels out. A measurement that does not respect this, for example one that uses a shared ground reference badly, can show a signal that does not exist or hide one that does.
     </div>
 
+    <h2>USB deep dive</h2>
+    <div class="card-grid">
+      <div class="card">
+        <a class="card-link" href="usb-roadmap.html">
+          <h3>USB Master Roadmap</h3>
+          <p>Study order for the 22 USB deep-dive pages, from the physical layer to firmware.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb3-architecture.html">
+          <h3>USB 3.x Architecture</h3>
+          <p>SuperSpeed generations, lane counts, the dual-bus layout, and how hubs route traffic.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb3-phy.html">
+          <h3>USB 3.x Physical Layer (PHY)</h3>
+          <p>Signaling rates, channel loss budgets, eye diagrams, jitter, and equalization.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb3-pipe.html">
+          <h3>PIPE Interface</h3>
+          <p>The MAC-to-PHY boundary, with elastic buffers, clock compensation, and rate matching.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb3-encoding.html">
+          <h3>Encoding and Symbol Framing</h3>
+          <p>How 8b/10b and 128b/132b encoding, scrambling, and ordered sets frame the line data.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb3-lfps.html">
+          <h3>LFPS Signaling</h3>
+          <p>The low-frequency signal used for polling, ping, and U1 and U2 exit.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb3-ordered-sets.html">
+          <h3>Ordered Sets and Training</h3>
+          <p>TS1, TS2, and TSEQ, the training sets a link exchanges during equalization.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb3-ltssm.html">
+          <h3>LTSSM: Link Training State Machine</h3>
+          <p>Every link state, transition, and timeout of the training state machine.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb3-link-layer.html">
+          <h3>Link Layer</h3>
+          <p>Link commands, flow control, packet retry, scrambling, and link power handshakes.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb3-protocol.html">
+          <h3>Protocol Layer Packets</h3>
+          <p>Transaction, data, and timestamp packets, with sequence and acknowledgment rules.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-device-framework.html">
+          <h3>Device Framework and Enumeration</h3>
+          <p>The descriptor tree a device presents and the sequence the host uses to read it.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-transfers.html">
+          <h3>USB Transfers</h3>
+          <p>Control, bulk, interrupt, and isochronous transfers, plus SuperSpeed bursts and streams.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-power.html">
+          <h3>Power States and Link Power Management</h3>
+          <p>U0 to U3 link states, Link Power Management, latency tolerance, and remote wake.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="xhci.html">
+          <h3>xHCI Controller</h3>
+          <p>Contexts, rings, TRBs, doorbells, and event handling in the host controller.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-typec-integration.html">
+          <h3>Type-C Integration</h3>
+          <p>CC pins, cable orientation, the SuperSpeed MUX, and DisplayPort over USB-C.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-usb4-tbt.html">
+          <h3>USB4 and Thunderbolt Tunneling</h3>
+          <p>How USB4 routers carry PCIe, DisplayPort, and USB 3.2 as separate tunnels.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-pd.html">
+          <h3>USB Power Delivery</h3>
+          <p>PD messaging, source and sink negotiation, power contracts, and e-marked cables.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-compliance.html">
+          <h3>Compliance and Validation</h3>
+          <p>How the USB-IF electrical and protocol tests are organized, and what their margins mean.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-debug.html">
+          <h3>USB Debugging</h3>
+          <p>Analyzer capture, link training failures, LTSSM tracing, and firmware checks.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-silicon-validation.html">
+          <h3>Silicon Validation</h3>
+          <p>Pre- and post-silicon checks with compliance patterns, BERT testing, and scope correlation.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="serdes.html">
+          <h3>SerDes Building Blocks</h3>
+          <p>The PLL, CDR, CTLE, DFE, FIR transmitter, and reference clock of a USB 3.x PHY.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-drivers.html">
+          <h3>USB Drivers and Software Stack</h3>
+          <p>Host controller, core, and class drivers, from enumeration to the OS stacks.</p>
+        </a>
+      </div>
+      <div class="card">
+        <a class="card-link" href="usb-performance.html">
+          <h3>USB Performance Analysis</h3>
+          <p>Step-by-step throughput limits of a USB link, with a SuperSpeed bulk example.</p>
+        </a>
+      </div>
+    </div>
     <h2>Quick reference</h2>
     <table>
       <thead>

@@ -139,7 +139,7 @@
     <p>Signal integrity validation asks whether the margin holds on the real channel, not only on the fixture. It follows the chain from the transmitter to the receiver and records the margin at each step.</p>
     <ol class="steps">
       <li class="step"><h3>Characterize the channel</h3><p>Record the insertion loss and return loss of the cable, connectors, adapters, and any board traces in the path. Keep the list, because the margin result depends on it.</p></li>
-      <li class="step"><h3>Confirm the transmitter settings</h3><p>Check the de-emphasis and preset values the device uses at the rate under test. The equalization training selects these values on a live link.</p></li>
+      <li class="step"><h3>Confirm the transmitter settings</h3><p>Check the de-emphasis and preset values the device uses at the rate under test. At 10 Gb/s, equalization training selects the transmit preset on a live link (verify against spec for the training state and fields). At 5 Gb/s, the de-emphasis is set by the transmitter design and checked against the CTS limits (verify against spec).</p></li>
       <li class="step"><h3>Measure the eye at the receiver</h3><p>Capture the eye with the CTS pattern, and measure the eye height and width against the mask (section 5).</p></li>
       <li class="step"><h3>Count errors on the link</h3><p>Run the BERT for the required number of bits and record the error count. A zero-error run is only meaningful if its length meets the BER target (section 7).</p></li>
     </ol>

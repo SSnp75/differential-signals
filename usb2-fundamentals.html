@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USB 2.0 Fundamentals | Differential Signals</title>
+  <meta name="description" content="USB 2.0 fundamentals: the D+/D- pair, NRZI encoding and bit stuffing, speeds, packet and transaction structure, frames and microframes, and the link behavior that every USB 3.x device still carries.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb2-fundamentals.html">USB 2.0 Fundamentals</a></li>
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <h1>USB 2.0 Fundamentals</h1>
+    <p>USB 2.0 is the base protocol. Every USB 3.x device still uses its D+ and D&minus; pair for enumeration, and the USB 3.x link layer reuses many of its ideas. This page covers the signal, the encoding, the packet and transaction structure, the frame timing, and the enumeration path. The controlling document is the USB 2.0 Specification, Revision 2.0 (April 2000). Values not checked against that document are marked verify against spec.</p>
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-roadmap.html">&larr; Previous: Roadmap</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-architecture.html">Next: USB 3.x Architecture &rarr;</a></p>
+    </nav>
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#pair">The D+ and D&minus; pair</a></li>
+        <li><a href="#speeds">Speeds and signaling levels</a></li>
+        <li><a href="#encoding">NRZI encoding and bit stuffing</a></li>
+        <li><a href="#packets">Packets and PIDs</a></li>
+        <li><a href="#transactions">Transactions and transfer types</a></li>
+        <li><a href="#frames">Frames and microframes</a></li>
+        <li><a href="#enumeration">Enumeration</a></li>
+        <li><a href="#power">Power and suspend</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="pair">1. The D+ and D&minus; pair</h2>
+    <p>USB 2.0 carries data on one twisted pair. The two wires are D+ and D&minus;. The transmitter drives them differentially, and the receiver reads the difference between them. The pair also carries the single-ended zero (SE0) state, where both lines are low, and the idle state of the bus.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 640 220" role="img" aria-labelledby="fig-pair">
+        <title id="fig-pair">USB 2.0 line states on D+ and D&minus;</title>
+        <text x="20" y="40" font-size="13" fill="#0b5cad">D+</text>
+        <text x="20" y="120" font-size="13" fill="#b45309">D&minus;</text>
+        <polyline fill="none" stroke="#0b5cad" stroke-width="2.5" points="60,60 140,60 140,30 260,30 260,60 340,60 340,90 420,90 420,60 500,60 500,30 600,30"/>
+        <polyline fill="none" stroke="#b45309" stroke-width="2.5" points="60,140 140,140 140,170 260,170 260,140 340,140 340,170 420,170 420,140 500,140 500,170 600,170"/>
+        <text x="200" y="20" font-size="12" text-anchor="middle" fill="#5b6676">J: D+ high, D&minus; low</text>
+        <text x="300" y="200" font-size="12" text-anchor="middle" fill="#5b6676">SE0: both lines low (not the same as a 0 bit)</text>
+      </svg>
+      <figcaption>Differential states on the pair. Idle, J, and K are the differential states, and SE0 is the reserved state where both lines are low. The idle and K states depend on the speed in use (verify against spec).</figcaption>
+    </figure>
+    <ul>
+      <li><strong>Cable:</strong> a twisted pair with a nominal differential impedance of 90 &Omega; (tolerance verify against spec).</li>
+      <li><strong>Pull-ups:</strong> a full-speed device pulls D+ up through a resistor of about 1.5 k&Omega; to signal its speed to the host. A low-speed device pulls D&minus; up instead (values verify against spec).</li>
+    </ul>
+
+    <h2 id="speeds">2. Speeds and signaling levels</h2>
+    <table>
+      <thead><tr><th>Speed</th><th>Signaling rate</th><th>Typical use</th></tr></thead>
+      <tbody>
+        <tr><td>Low speed</td><td>1.5 Mb/s</td><td>Keyboards, mice (low bandwidth devices)</td></tr>
+        <tr><td>Full speed</td><td>12 Mb/s</td><td>Audio, early storage, and devices that do not need high speed</td></tr>
+        <tr><td>High speed</td><td>480 Mb/s</td><td>Storage, video, and most high-throughput devices</td></tr>
+      </tbody>
+    </table>
+    <p>A high-speed device starts in full speed, then runs a chirp handshake. The chirp pattern tells the host the device supports high speed. If the host answers, both ends switch to 480 Mb/s. If not, the link stays at full speed (chirp timing and levels: verify against spec).</p>
+
+    <h2 id="encoding">3. NRZI encoding and bit stuffing</h2>
+    <p>USB 2.0 uses non-return-to-zero inverted (NRZI) encoding. A 0 bit makes the line change state. A 1 bit leaves the line unchanged. The receiver recovers the bits by checking for transitions, so a long run of 1s would produce no transitions and the receiver could lose its clock.</p>
+    <ul>
+      <li><strong>Bit stuffing:</strong> after six consecutive 1 bits, the transmitter inserts a 0 bit. The receiver removes a 0 that follows six 1s.</li>
+      <li><strong>SYNC field:</strong> each packet starts with a SYNC field that lets the receiver lock to the transitions. Its exact bit pattern depends on the speed (verify against spec).</li>
+      <li><strong>EOP:</strong> the end of packet is signaled with SE0 for two bit times, followed by a J state (verify against spec).</li>
+    </ul>
+    <figure class="figure">
+      <svg viewBox="0 0 640 150" role="img" aria-labelledby="fig-nrzi">
+        <title id="fig-nrzi">NRZI encoding of a bit sequence with stuffing</title>
+        <text x="20" y="50" font-size="13" fill="#5b6676">Data</text>
+        <text x="20" y="110" font-size="13" fill="#5b6676">Line</text>
+        <text x="110" y="50" font-size="13" fill="#0f1b2d">0   1   1   1   1   1   1   [0]   1   0</text>
+        <polyline fill="none" stroke="#0b5cad" stroke-width="2.5" points="110,120 150,120 150,90 190,90 190,90 230,90 270,90 310,90 350,90 350,120 390,120 390,90 430,90 430,120 470,120 470,90 510,90"/>
+        <text x="110" y="140" font-size="12" fill="#5b6676">[0] is the stuffed bit. The line does not change on a 1, and changes on a 0.</text>
+      </svg>
+      <figcaption>Simplified NRZI example. The stuffed 0 is inserted after six 1s to keep transitions in the stream (exact trace depends on the starting level: verify against spec).</figcaption>
+    </figure>
+
+    <h2 id="packets">4. Packets and PIDs</h2>
+    <p>Every packet begins with a SYNC field and a packet identifier (PID). The PID is four bits, followed by its own one's complement in the next four bits. The complement lets the receiver catch corruption of the PID.</p>
+    <table>
+      <thead><tr><th>Group</th><th>PIDs</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td>Token</td><td>OUT, IN, SOF, SETUP</td><td>Starts a transaction and sets the address and endpoint. SOF marks a frame.</td></tr>
+        <tr><td>Data</td><td>DATA0, DATA1, DATA2, MDATA</td><td>Carries payload. DATA0 and DATA1 alternate per endpoint to detect duplicates.</td></tr>
+        <tr><td>Handshake</td><td>ACK, NAK, STALL, NYET</td><td>Reports success, busy, halt, or a high-speed flow condition.</td></tr>
+        <tr><td>Special</td><td>PRE, ERR, SPLIT, PING</td><td>Used for low-speed devices behind a hub, and for high-speed flow control.</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Token packets:</strong> carry a 7-bit device address, a 4-bit endpoint number, and a 5-bit CRC (CRC5).</li>
+      <li><strong>Data packets:</strong> carry up to the maximum packet size of the endpoint, followed by a 16-bit CRC (CRC16).</li>
+      <li><strong>Handshake packets:</strong> carry only the PID, with no data and no CRC.</li>
+    </ul>
+
+    <h2 id="transactions">5. Transactions and transfer types</h2>
+    <p>A transaction is one exchange on one endpoint. An IN transaction sends a token from the host, then the device sends data, then the host returns a handshake. An OUT transaction sends a token, then data, then the device answers with a handshake.</p>
+    <table>
+      <thead><tr><th>Transfer type</th><th>Guarantee</th><th>Error handling</th></tr></thead>
+      <tbody>
+        <tr><td>Control</td><td>Setup, data, and status stages</td><td>Retry on error; used for enumeration</td></tr>
+        <tr><td>Bulk</td><td>Reliable delivery, no timing guarantee</td><td>Retry on error; uses remaining bandwidth</td></tr>
+        <tr><td>Interrupt</td><td>Bounded latency through polling</td><td>Retry on error; polled at a set interval</td></tr>
+        <tr><td>Isochronous</td><td>Reserved bandwidth, no retry</td><td>Corrupt data is delivered or dropped, with no retry</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Toggle sequence:</strong> DATA0 and DATA1 alternate on each successful transfer. A mismatch tells the receiver it has seen a duplicate.</li>
+      <li><strong>NAK:</strong> the device answers NAK when it is busy. The host retries later.</li>
+      <li><strong>STALL:</strong> the device signals an error or an unsupported request. The endpoint is halted until cleared.</li>
+    </ul>
+
+    <h2 id="frames">6. Frames and microframes</h2>
+    <p>The host sends a start-of-frame (SOF) packet at a fixed interval. A full-speed or low-speed frame lasts 1 ms. A high-speed microframe lasts 125 &micro;s, and eight microframes make one 1 ms frame. The SOF or microframe boundary sets the schedule for periodic transfers.</p>
+    <ul>
+      <li><strong>Full speed:</strong> bulk and isochronous traffic share the frame. Isochronous endpoints get reserved bandwidth.</li>
+      <li><strong>High speed:</strong> the host can schedule several transactions per microframe, which is the basis for the 480 Mb/s throughput.</li>
+      <li><strong>Maximum packet size:</strong> high-speed bulk endpoints allow up to 512 bytes per packet, and high-speed isochronous endpoints allow up to 1024 bytes per microframe (verify against spec).</li>
+    </ul>
+
+    <h2 id="enumeration">7. Enumeration</h2>
+    <p>Enumeration is the process that assigns the device an address and reads its description. It runs over the default control pipe, endpoint 0, which every device has at address 0 until the host assigns a new one.</p>
+    <ol>
+      <li><strong>Attach detection:</strong> the hub sees the pull-up on the port and reports the connection.</li>
+      <li><strong>Reset:</strong> the host drives SE0 on the port for a reset period, then the device enters the default state at address 0.</li>
+      <li><strong>Speed detection:</strong> the device signals its speed, then the host confirms it. High-speed devices use the chirp handshake.</li>
+      <li><strong>Address assignment:</strong> the host reads the device descriptor, then sends SET_ADDRESS with a unique address.</li>
+      <li><strong>Descriptor reads:</strong> the host reads the configuration descriptor, which contains the interface and endpoint descriptors.</li>
+      <li><strong>Set Configuration:</strong> the host selects a configuration, which enables the endpoints and the device's functions.</li>
+    </ol>
+    <p>The descriptor layouts are defined in chapter 9 of the USB 2.0 specification (chapter name: verify against spec). The step order is the same in USB 3.x, with additional SuperSpeed descriptors added (see <a href="usb-device-framework.html">Device Framework and Enumeration</a>).</p>
+
+    <h2 id="power">8. Power and suspend</h2>
+    <ul>
+      <li><strong>Unconfigured device:</strong> may draw up to 100 mA from the bus (verify against spec).</li>
+      <li><strong>Configured device:</strong> may request up to 500 mA, set in the configuration descriptor (verify against spec).</li>
+      <li><strong>Suspend:</strong> the host stops the frames for at least 3 ms of bus idle, and the device enters a low-power state with a limit on its supply current (limit verify against spec).</li>
+      <li><strong>Resume:</strong> the host or the device drives K-state resume signaling, then the host restarts the frames.</li>
+    </ul>
+
+    <h2 id="key-numbers">9. Key numbers</h2>
+    <table>
+      <thead><tr><th>Quantity</th><th>Value</th><th>Basis</th></tr></thead>
+      <tbody>
+        <tr><td>Low-speed rate</td><td>1.5 Mb/s</td><td>USB 2.0 Specification, Rev 2.0</td></tr>
+        <tr><td>Full-speed rate</td><td>12 Mb/s</td><td>USB 2.0 Specification, Rev 2.0</td></tr>
+        <tr><td>High-speed rate</td><td>480 Mb/s</td><td>USB 2.0 Specification, Rev 2.0</td></tr>
+        <tr><td>Bit stuffing rule</td><td>After six consecutive 1s</td><td>NRZI encoding, verify against spec for exact rule</td></tr>
+        <tr><td>Full-speed frame</td><td>1 ms</td><td>SOF interval</td></tr>
+        <tr><td>High-speed microframe</td><td>125 &micro;s</td><td>Eight per 1 ms frame</td></tr>
+        <tr><td>Differential impedance</td><td>90 &Omega;</td><td>Cable and board target, tolerance verify against spec</td></tr>
+        <tr><td>Unconfigured current</td><td>100 mA</td><td>Verify against spec</td></tr>
+        <tr><td>Configured current</td><td>Up to 500 mA</td><td>Verify against spec</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="errors">10. Common errors</h2>
+    <div class="mistake">
+      <h3>Treating SE0 as a data bit</h3>
+      <p class="why">SE0 means both lines are low. It marks reset and end of packet, and a decoder that reads it as a 0 bit will misframe the packet.</p>
+      <div class="fix"><strong>Fix:</strong> Decode SE0 as a special state, and check it before NRZI decoding.</div>
+    </div>
+    <div class="mistake">
+      <h3>Forgetting bit stuffing in a decoder</h3>
+      <p class="why">A stuffed 0 after six 1s looks like a data bit. The CRC then fails, and the packet is discarded.</p>
+      <div class="fix"><strong>Fix:</strong> Remove the stuffed bit after every run of six 1s, then check the CRC.</div>
+    </div>
+    <div class="mistake">
+      <h3>Assuming a high-speed device is always at 480 Mb/s</h3>
+      <p class="why">If the host does not answer the chirp, the link stays at full speed. Throughput tests then show about 12 Mb/s and look like a driver fault.</p>
+      <div class="fix"><strong>Fix:</strong> Read the negotiated speed from the device or the analyzer before judging throughput.</div>
+    </div>
+    <div class="mistake">
+      <h3>Exceeding the unconfigured current</h3>
+      <p class="why">A device that draws more than its allowed current before configuration can fail to enumerate, or the port can shut down.</p>
+      <div class="fix"><strong>Fix:</strong> Stay within the unconfigured limit until the configuration is set, then request the configured current.</div>
+    </div>
+    <div class="mistake">
+      <h3>Mismatched DATA0/DATA1 toggle</h3>
+      <p class="why">A toggle that does not match the expected value makes the receiver treat the packet as a duplicate. Data appears to be lost or repeated.</p>
+      <div class="fix"><strong>Fix:</strong> Reset the toggle at Set Configuration and after a clear-halt, then track it per endpoint.</div>
+    </div>
+
+    <h2 id="specs">11. Specifications cited</h2>
+    <ul>
+      <li>USB 2.0 Specification, Revision 2.0 (April 2000): signaling, packets, transactions, enumeration, and power (chapter names: verify against spec).</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022): the USB 2.0 path that a USB 3.x device keeps for enumeration (chapter names: verify against spec).</li>
+    </ul>
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-roadmap.html">&larr; Previous: Roadmap</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb3-architecture.html">Next: USB 3.x Architecture &rarr;</a></p>
+    </nav>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+<script src="assets/script.js"></script>
+</body>
+</html>

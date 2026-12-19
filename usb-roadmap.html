@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USB Master Roadmap | Differential Signals</title>
+  <meta name="description" content="Master roadmap indexing all 22 USB deep-dive pages, with a gold-standard learning order, expert topic checklists, and architect-level skills.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <h1>USB Master Roadmap</h1>
+    <p>This roadmap indexes the 22 USB deep-dive pages on this site. Start with <a href="usb3-architecture.html">USB 3.x Architecture</a>. The gold-standard order below runs from the physical layer through link training, protocol packets, the xHCI host controller, Type-C, compliance, debugging, and firmware. The steps overlap, so read the order as a suggested study sequence. USB 2.0 fundamentals has no page on this site yet. Check rates and specification names against the USB-IF documents before design use.</p>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-architecture.html">Next: USB 3.x Architecture &rarr;</a></p>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#roadmap">Gold-Standard Mastery Roadmap</a></li>
+        <li><a href="#topics">Topics Master-Level Engineers Know by Memory</a></li>
+        <li><a href="#staff">Staff and Principal architect</a></li>
+        <li><a href="#all-pages">All 22 Deep-Dive Pages</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="roadmap">1. Gold-Standard Mastery Roadmap</h2>
+    <p>Work through these ten items in order. Each item links to the page or pages that cover it.</p>
+    <ol>
+      <li>USB 2.0 fundamentals: no page covers this yet.</li>
+      <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+      <li>PHY and signal integrity: <a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a>, <a href="usb3-pipe.html">PIPE Interface</a>, <a href="usb3-encoding.html">Encoding and Symbol Framing</a>, <a href="serdes.html">SerDes Building Blocks</a></li>
+      <li>Link layer and LTSSM: <a href="usb3-ordered-sets.html">Ordered Sets and Training</a>, <a href="usb3-lfps.html">LFPS Signaling</a>, <a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a>, <a href="usb3-link-layer.html">Link Layer</a>, <a href="usb-power.html">Power States and Link Power Management</a></li>
+      <li>Protocol packets: <a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+      <li>xHCI internals: <a href="xhci.html">xHCI Controller</a>, <a href="usb-transfers.html">USB Transfers</a></li>
+      <li>Type-C integration: <a href="usb-typec-integration.html">Type-C Integration</a>, <a href="usb-pd.html">USB Power Delivery</a>, <a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+      <li>Compliance testing: <a href="usb-compliance.html">Compliance and Validation</a>, <a href="usb-silicon-validation.html">Silicon Validation</a></li>
+      <li>Protocol analyzer debugging: <a href="usb-debug.html">USB Debugging</a></li>
+      <li>Firmware and driver development: <a href="usb-device-framework.html">Device Framework and Enumeration</a>, <a href="usb-drivers.html">USB Drivers and Software Stack</a>, <a href="usb-performance.html">USB Performance Analysis</a></li>
+    </ol>
+
+    <figure class="figure">
+      <svg viewBox="0 0 640 250" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Ten roadmap steps drawn as a flow, from USB 2.0 fundamentals to firmware and driver development</title>
+        <defs>
+          <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8 z" fill="#0b5cad"/>
+          </marker>
+        </defs>
+        <rect x="10" y="30" width="108" height="64" rx="6" fill="#ffffff" stroke="#5b6676" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="64" y="50" font-size="12" text-anchor="middle" fill="#0f1b2d">1. USB 2.0</text>
+        <text x="64" y="66" font-size="12" text-anchor="middle" fill="#0f1b2d">fundamentals</text>
+        <text x="64" y="82" font-size="12" text-anchor="middle" fill="#5b6676">no page</text>
+
+        <rect x="138" y="30" width="108" height="64" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="192" y="50" font-size="12" text-anchor="middle" fill="#0f1b2d">2. USB 3.x</text>
+        <text x="192" y="66" font-size="12" text-anchor="middle" fill="#0f1b2d">architecture</text>
+
+        <rect x="266" y="30" width="108" height="64" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="320" y="50" font-size="12" text-anchor="middle" fill="#0f1b2d">3. PHY and</text>
+        <text x="320" y="66" font-size="12" text-anchor="middle" fill="#0f1b2d">signal integrity</text>
+
+        <rect x="394" y="30" width="108" height="64" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="448" y="50" font-size="12" text-anchor="middle" fill="#0f1b2d">4. Link layer</text>
+        <text x="448" y="66" font-size="12" text-anchor="middle" fill="#0f1b2d">and LTSSM</text>
+
+        <rect x="522" y="30" width="108" height="64" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="576" y="50" font-size="12" text-anchor="middle" fill="#0f1b2d">5. Protocol</text>
+        <text x="576" y="66" font-size="12" text-anchor="middle" fill="#0f1b2d">packets</text>
+
+        <line x1="120" y1="62" x2="134" y2="62" stroke="#0b5cad" stroke-width="2" marker-end="url(#arrowhead)"/>
+        <line x1="248" y1="62" x2="262" y2="62" stroke="#0b5cad" stroke-width="2" marker-end="url(#arrowhead)"/>
+        <line x1="376" y1="62" x2="390" y2="62" stroke="#0b5cad" stroke-width="2" marker-end="url(#arrowhead)"/>
+        <line x1="504" y1="62" x2="518" y2="62" stroke="#0b5cad" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+        <path d="M576 94 V132 H64 V170" fill="none" stroke="#0b5cad" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+        <rect x="10" y="170" width="108" height="64" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="64" y="190" font-size="12" text-anchor="middle" fill="#0f1b2d">6. xHCI</text>
+        <text x="64" y="206" font-size="12" text-anchor="middle" fill="#0f1b2d">internals</text>
+
+        <rect x="138" y="170" width="108" height="64" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="192" y="190" font-size="12" text-anchor="middle" fill="#0f1b2d">7. Type-C</text>
+        <text x="192" y="206" font-size="12" text-anchor="middle" fill="#0f1b2d">integration</text>
+
+        <rect x="266" y="170" width="108" height="64" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="320" y="190" font-size="12" text-anchor="middle" fill="#0f1b2d">8. Compliance</text>
+        <text x="320" y="206" font-size="12" text-anchor="middle" fill="#0f1b2d">testing</text>
+
+        <rect x="394" y="170" width="108" height="64" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="448" y="190" font-size="12" text-anchor="middle" fill="#0f1b2d">9. Protocol</text>
+        <text x="448" y="206" font-size="12" text-anchor="middle" fill="#0f1b2d">analyzer debugging</text>
+
+        <rect x="522" y="170" width="108" height="64" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="576" y="190" font-size="12" text-anchor="middle" fill="#0f1b2d">10. Firmware and</text>
+        <text x="576" y="206" font-size="12" text-anchor="middle" fill="#0f1b2d">driver development</text>
+
+        <line x1="120" y1="202" x2="134" y2="202" stroke="#0b5cad" stroke-width="2" marker-end="url(#arrowhead)"/>
+        <line x1="248" y1="202" x2="262" y2="202" stroke="#0b5cad" stroke-width="2" marker-end="url(#arrowhead)"/>
+        <line x1="376" y1="202" x2="390" y2="202" stroke="#0b5cad" stroke-width="2" marker-end="url(#arrowhead)"/>
+        <line x1="504" y1="202" x2="518" y2="202" stroke="#0b5cad" stroke-width="2" marker-end="url(#arrowhead)"/>
+      </svg>
+      <figcaption>The ten roadmap steps in order. Step 1 is dashed because no page covers USB 2.0 fundamentals yet.</figcaption>
+    </figure>
+
+    <h2 id="topics">2. Topics Master-Level Engineers Know by Memory</h2>
+    <p>Each item links to the page that covers it. Tick items off as you can draw or explain them without notes.</p>
+    <ul>
+      <li><label><input type="checkbox"> Full LTSSM state diagram</label>: <a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+      <li><label><input type="checkbox"> TS1, TS2, and TSEQ contents</label>: <a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+      <li><label><input type="checkbox"> LFPS waveforms and timing</label>: <a href="usb3-lfps.html">LFPS Signaling</a></li>
+      <li><label><input type="checkbox"> USB 3 packet formats</label>: <a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+      <li><label><input type="checkbox"> Credit flow-control operation</label>: <a href="usb3-link-layer.html">Link Layer</a></li>
+      <li><label><input type="checkbox"> xHCI ring architecture</label>: <a href="xhci.html">xHCI Controller</a></li>
+      <li><label><input type="checkbox"> TRB formats</label>: <a href="xhci.html">xHCI Controller</a></li>
+      <li><label><input type="checkbox"> U0, U1, U2, and U3 transitions</label>: <a href="usb-power.html">Power States and Link Power Management</a></li>
+      <li><label><input type="checkbox"> Receiver detection sequence</label>: <a href="usb3-lfps.html">LFPS Signaling</a></li>
+      <li><label><input type="checkbox"> Compliance patterns</label>: <a href="usb-compliance.html">Compliance and Validation</a></li>
+      <li><label><input type="checkbox"> 8b/10b and 128b/132b overhead</label>: <a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+      <li><label><input type="checkbox"> USB-C CC state machine</label>: <a href="usb-typec-integration.html">Type-C Integration</a></li>
+      <li><label><input type="checkbox"> USB-PD negotiation flow</label>: <a href="usb-pd.html">USB Power Delivery</a></li>
+      <li><label><input type="checkbox"> PHY equalization concepts</label>: <a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+      <li><label><input type="checkbox"> Eye-diagram interpretation</label>: <a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a>, <a href="usb-compliance.html">Compliance and Validation</a></li>
+    </ul>
+
+    <h2 id="staff">3. Staff and Principal architect</h2>
+    <p>At this level, the work spans several pages. Each skill below lists the pages that support it.</p>
+    <ul>
+      <li>USB specification interpretation: <a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a>, <a href="usb-compliance.html">Compliance and Validation</a></li>
+      <li>Cross-layer debugging: <a href="usb-debug.html">USB Debugging</a>, <a href="usb3-link-layer.html">Link Layer</a></li>
+      <li>PHY-controller co-design: <a href="usb3-pipe.html">PIPE Interface</a>, <a href="xhci.html">xHCI Controller</a>, <a href="serdes.html">SerDes Building Blocks</a></li>
+      <li>Board-level SI/PI analysis: <a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a>, <a href="usb-typec-integration.html">Type-C Integration</a></li>
+      <li>USB compliance leadership: <a href="usb-compliance.html">Compliance and Validation</a>, <a href="usb-silicon-validation.html">Silicon Validation</a></li>
+      <li>System architecture tradeoffs: <a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a>, <a href="usb-performance.html">USB Performance Analysis</a>, <a href="usb-power.html">Power States and Link Power Management</a></li>
+    </ul>
+
+    <h2 id="all-pages">4. All 22 Deep-Dive Pages</h2>
+    <p>The pages follow the syllabus order. Each line gives the page subject.</p>
+    <ol>
+      <li><a href="usb3-architecture.html">USB 3.x Architecture</a>: lanes, dual-bus topology, hub routing, and the host controller overview.</li>
+      <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a>: signaling rates, pairs, impedance, channel loss, eye diagrams, jitter, and equalization.</li>
+      <li><a href="usb3-pipe.html">PIPE Interface</a>: the MAC-to-PHY interface, elastic buffers, clock compensation, and rate matching.</li>
+      <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a>: 8b/10b and 128b/132b framing, scrambling, and symbol locking.</li>
+      <li><a href="usb3-lfps.html">LFPS Signaling</a>: low-frequency periodic signaling for polling, ping, U1 and U2 exit, and receiver detection.</li>
+      <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a>: TS1, TS2, and TSEQ sequences and the training flow between ports.</li>
+      <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a>: states, transitions, resets, and timeout paths.</li>
+      <li><a href="usb3-link-layer.html">Link Layer</a>: link commands, initialization, resets, error recovery, flow control, and link power management.</li>
+      <li><a href="usb3-protocol.html">Protocol Layer Packets</a>: transaction, data, header, and isochronous timestamp packets, routing, and retry.</li>
+      <li><a href="usb-device-framework.html">Device Framework and Enumeration</a>: enumeration, descriptors, the Binary Object Store, and the SuperSpeed capability.</li>
+      <li><a href="usb-transfers.html">USB Transfers</a>: control, bulk, interrupt, and isochronous transfers, bursts, streams, and scheduling.</li>
+      <li><a href="usb-power.html">Power States and Link Power Management</a>: U0 to U3 states, LPM, latency tolerance, selective suspend, and remote wake.</li>
+      <li><a href="xhci.html">xHCI Controller</a>: contexts, rings, TRBs, doorbells, scratchpad buffers, and interrupters.</li>
+      <li><a href="usb-typec-integration.html">Type-C Integration</a>: connector pins, CC logic, orientation detection, SuperSpeed MUX, retimers, and redrivers.</li>
+      <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a>: USB4 routers and the tunneling of PCIe, DisplayPort, and USB 3.2 traffic.</li>
+      <li><a href="usb-pd.html">USB Power Delivery</a>: messages, source and sink negotiation, E-marker cables, and policy state machines.</li>
+      <li><a href="usb-compliance.html">Compliance and Validation</a>: USB-IF compliance methodology, electrical and protocol tests, eye mask, and jitter.</li>
+      <li><a href="usb-debug.html">USB Debugging</a>: protocol analyzer capture, enumeration and link training failures, and LTSSM tracing.</li>
+      <li><a href="usb-silicon-validation.html">Silicon Validation</a>: pre-silicon verification, post-silicon bring-up, pattern generation, and BERT testing.</li>
+      <li><a href="serdes.html">SerDes Building Blocks</a>: PLL, CDR, CTLE, DFE, FIR transmitter, and reference clock blocks.</li>
+      <li><a href="usb-drivers.html">USB Drivers and Software Stack</a>: device stack, class drivers, driver binding, and the Windows and Linux USB stacks.</li>
+      <li><a href="usb-performance.html">USB Performance Analysis</a>: bandwidth and efficiency math, latency, throughput bottlenecks, and host scheduling effects.</li>
+    </ol>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb3-architecture.html">Next: USB 3.x Architecture &rarr;</a></p>
+    </nav>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+<script src="assets/script.js"></script>
+</body>
+</html>

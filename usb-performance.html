@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USB Performance Analysis | Differential Signals</title>
+  <meta name="description" content="USB bandwidth math, efficiency and latency calculations, throughput bottlenecks, and host scheduling effects, with a worked example for SuperSpeed bulk transfers.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <h1>USB Performance Analysis</h1>
+    <p>Throughput on a USB link is always lower than the line rate. The encoding removes part of the bit rate, packet headers and CRCs take more, the host schedules periodic traffic before bulk traffic, and the host stack and the device add their own delays. This page shows how to compute each limit in order, with a worked example for a SuperSpeed bulk transfer. Every value is either derived from a stated formula or marked for checking against the specification.</p>
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-drivers.html">&larr; Previous: USB Drivers and Software Stack</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-roadmap.html">Next: USB Master Roadmap &rarr;</a></p>
+    </nav>
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#bandwidth">Bandwidth math</a></li>
+        <li><a href="#efficiency">Efficiency calculations</a></li>
+        <li><a href="#latency">Latency analysis</a></li>
+        <li><a href="#bottlenecks">Throughput bottlenecks</a></li>
+        <li><a href="#scheduling">Host scheduling effects</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="bandwidth">1. Bandwidth math</h2>
+    <p>Compute the limit in stages. Start with the line rate, then remove each layer that takes bits without carrying payload:</p>
+    <ol class="steps">
+      <li class="step"><h3>Line rate</h3><p>The signaling rate per lane, times the number of lanes. Gen 1 is 5 Gb/s on one lane. Gen 2 is 10 Gb/s on one lane. Gen 2x2 is two lanes at 10 Gb/s each, 20 Gb/s aggregate.</p></li>
+      <li class="step"><h3>Encoding</h3><p>8b/10b carries 8 data bits in each 10-bit symbol, so the efficiency is 8/10 = 0.80. 128b/132b carries 128 data bits in each 132-bit block, so the efficiency is 128/132 = 0.9697.</p></li>
+      <li class="step"><h3>Payload ceiling</h3><p>Divide the post-encoding bit rate by 8 to get bytes per second. This ceiling still includes packet headers and framing.</p></li>
+      <li class="step"><h3>Protocol overhead</h3><p>Headers, CRCs, link commands, and the gaps the protocol leaves between packets reduce the ceiling further. The next section covers this step.</p></li>
+    </ol>
+    <p>For USB 2.0 High Speed, the line rate is 480 Mb/s. Divide by 8 for 60 MB/s before protocol overhead. USB 2.0 uses NRZI with bit stuffing, not 8b/10b, so the encoding step does not apply to it (verify against spec for the stuffing rule).</p>
+    <figure class="figure">
+      <svg viewBox="0 0 800 230" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Bandwidth ladder from line rate to payload ceiling, Gen 1, Gen 2, and Gen 2x2</title>
+        <rect x="20" y="20" width="180" height="40" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="110" y="45" font-size="14" text-anchor="middle" fill="#0f1b2d">Gen 1: 5 Gb/s line rate</text>
+        <rect x="20" y="75" width="180" height="40" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="110" y="100" font-size="14" text-anchor="middle" fill="#0f1b2d">Gen 2: 10 Gb/s line rate</text>
+        <rect x="20" y="130" width="180" height="40" rx="6" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="110" y="155" font-size="14" text-anchor="middle" fill="#0f1b2d">Gen 2x2: 20 Gb/s total</text>
+        <line x1="200" y1="40" x2="290" y2="40" stroke="#5b6676" stroke-width="2"/>
+        <line x1="200" y1="95" x2="290" y2="95" stroke="#5b6676" stroke-width="2"/>
+        <line x1="200" y1="150" x2="290" y2="150" stroke="#5b6676" stroke-width="2"/>
+        <rect x="290" y="20" width="200" height="40" rx="6" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="390" y="45" font-size="14" text-anchor="middle" fill="#0f1b2d">500 MB/s after 8b/10b</text>
+        <rect x="290" y="75" width="200" height="40" rx="6" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="390" y="100" font-size="14" text-anchor="middle" fill="#0f1b2d">1.212 GB/s after 128b/132b</text>
+        <rect x="290" y="130" width="200" height="40" rx="6" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="390" y="155" font-size="14" text-anchor="middle" fill="#0f1b2d">2.42 GB/s after 128b/132b</text>
+        <line x1="490" y1="40" x2="560" y2="40" stroke="#5b6676" stroke-width="2"/>
+        <line x1="490" y1="95" x2="560" y2="95" stroke="#5b6676" stroke-width="2"/>
+        <line x1="490" y1="150" x2="560" y2="150" stroke="#5b6676" stroke-width="2"/>
+        <rect x="560" y="20" width="220" height="170" rx="8" fill="#f4f6f9" stroke="#5b6676" stroke-width="2"/>
+        <text x="670" y="60" font-size="14" text-anchor="middle" fill="#0f1b2d">Still to subtract:</text>
+        <text x="670" y="90" font-size="14" text-anchor="middle" fill="#0f1b2d">packet headers,</text>
+        <text x="670" y="110" font-size="14" text-anchor="middle" fill="#0f1b2d">CRC, link commands,</text>
+        <text x="670" y="130" font-size="14" text-anchor="middle" fill="#0f1b2d">and gaps</text>
+        <text x="20" y="215" font-size="13" fill="#5b6676">Ceilings are derived from line rate times encoding efficiency, divided by 8. Gen 2x2 assumes both lanes carry payload.</text>
+      </svg>
+      <figcaption>Bandwidth ladder. Each generation keeps its ceiling after encoding, and protocol overhead comes off the top of that figure.</figcaption>
+    </figure>
+
+    <h2 id="efficiency">2. Efficiency calculations</h2>
+    <p>Protocol efficiency is the share of the payload ceiling that carries application data. For a packet with a fixed overhead, the simple form is:</p>
+    <p><strong>efficiency = P / (P + O)</strong>, where P is the payload bytes per packet and O is the overhead bytes per packet (headers, CRC, and framing).</p>
+    <p>The effective throughput is the payload ceiling times the efficiency. Read O from your protocol analyzer capture. The example below uses O = 24 bytes as an illustrative value only. It is not a specification value, so replace it with the overhead you measure.</p>
+    <h3>Worked example: one SuperSpeed Gen 1 bulk transfer</h3>
+    <p>Question: how long does a 1,000,000,000-byte bulk transfer take on a Gen 1 link with 1024-byte packets?</p>
+    <table>
+      <thead>
+        <tr><th>Step</th><th>Quantity</th><th>Calculation</th><th>Result</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>Line rate</td><td>given</td><td>5 Gb/s</td></tr>
+        <tr><td>2</td><td>Encoding efficiency</td><td>8 / 10</td><td>0.80</td></tr>
+        <tr><td>3</td><td>Payload ceiling</td><td>5 x 10^9 x 0.80 / 8</td><td>500 MB/s</td></tr>
+        <tr><td>4</td><td>Packet efficiency at P = 1024</td><td>1024 / (1024 + 24), O illustrative</td><td>97.7%</td></tr>
+        <tr><td>5</td><td>Effective throughput</td><td>500 x 0.9771</td><td>488.6 MB/s</td></tr>
+        <tr><td>6</td><td>Transfer time</td><td>1.000 x 10^9 / 488.6 x 10^6</td><td>2.05 s</td></tr>
+        <tr><td>7</td><td>Time at the payload ceiling (no overhead)</td><td>1.000 x 10^9 / 500 x 10^6</td><td>2.00 s</td></tr>
+      </tbody>
+    </table>
+    <p>The overhead costs about 0.05 s here, which is 2.5 percent. The larger cost in practice comes from scheduling and host delays, covered in sections 3 and 5.</p>
+    <h3>Efficiency against payload size, Gen 1</h3>
+    <table>
+      <thead>
+        <tr><th>Payload P (bytes)</th><th>Packet efficiency P / (P + 24)</th><th>Effective throughput (MB/s)</th><th>Time for 1 GB (s)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>16</td><td>40.0%</td><td>200.0</td><td>5.00</td></tr>
+        <tr><td>64</td><td>72.7%</td><td>363.6</td><td>2.75</td></tr>
+        <tr><td>512</td><td>95.5%</td><td>477.6</td><td>2.09</td></tr>
+        <tr><td>1024</td><td>97.7%</td><td>488.6</td><td>2.05</td></tr>
+      </tbody>
+    </table>
+    <figure class="figure">
+      <svg viewBox="0 0 640 260" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Bar chart of packet efficiency against payload size for 16, 64, 512, and 1024 byte payloads</title>
+        <line x1="60" y1="210" x2="600" y2="210" stroke="#5b6676" stroke-width="2"/>
+        <line x1="60" y1="60" x2="60" y2="210" stroke="#5b6676" stroke-width="2"/>
+        <rect x="90" y="150" width="100" height="60" fill="#0b5cad"/>
+        <rect x="230" y="101" width="100" height="109" fill="#0b5cad"/>
+        <rect x="370" y="67" width="100" height="143" fill="#0b5cad"/>
+        <rect x="510" y="64" width="80" height="146" fill="#0b5cad"/>
+        <text x="140" y="142" font-size="14" text-anchor="middle" fill="#0f1b2d">40.0%</text>
+        <text x="280" y="93" font-size="14" text-anchor="middle" fill="#0f1b2d">72.7%</text>
+        <text x="420" y="59" font-size="14" text-anchor="middle" fill="#0f1b2d">95.5%</text>
+        <text x="550" y="56" font-size="14" text-anchor="middle" fill="#0f1b2d">97.7%</text>
+        <text x="140" y="232" font-size="13" text-anchor="middle" fill="#0f1b2d">16 B</text>
+        <text x="280" y="232" font-size="13" text-anchor="middle" fill="#0f1b2d">64 B</text>
+        <text x="420" y="232" font-size="13" text-anchor="middle" fill="#0f1b2d">512 B</text>
+        <text x="550" y="232" font-size="13" text-anchor="middle" fill="#0f1b2d">1024 B</text>
+        <text x="320" y="252" font-size="13" text-anchor="middle" fill="#5b6676">Bars are P / (P + 24). Overhead 24 bytes is illustrative only.</text>
+      </svg>
+      <figcaption>Packet efficiency against payload size. Small payloads lose most of their bandwidth to fixed overhead, so a bulk test with small packets reaches a fraction of the ceiling.</figcaption>
+    </figure>
+
+    <h2 id="latency">3. Latency analysis</h2>
+    <p>Latency is the time from the moment the host wants data to the moment the data is usable. Split it into parts so each one can be measured or bounded:</p>
+    <p><strong>latency = scheduling wait + link exit latency + transfer time + completion handling</strong></p>
+    <ul>
+      <li><strong>Scheduling wait:</strong> For periodic transfers, the wait is at most one service interval. The interval depends on the endpoint descriptor and the bus speed (verify against spec for the unit and encoding).</li>
+      <li><strong>Link exit latency:</strong> If the link sits in a low-power state, it must exit before it can move the transfer. The exit latency for each state comes from the specification and the device datasheet (verify against spec). A latency budget that leaves this out will miss its target after idle periods.</li>
+      <li><strong>Transfer time:</strong> The payload divided by the effective throughput from section 2.</li>
+      <li><strong>Completion handling:</strong> The time from the controller event to the driver reading the result. It depends on the interrupt rate and the host's software scheduling.</li>
+    </ul>
+    <p>For a worst-case budget, add the maximum value of each part. Report the measured values next to the worst-case total, so the gap between them is visible.</p>
+
+    <h2 id="bottlenecks">4. Throughput bottlenecks</h2>
+    <p>The end-to-end rate is the smallest of the rates along the path. Check each stage in turn:</p>
+    <ol class="steps">
+      <li class="step"><h3>Link ceiling</h3><p>The payload ceiling of the negotiated speed. A link that falls back to a lower speed moves this number, so read the negotiated speed first.</p></li>
+      <li class="step"><h3>Hub and routing</h3><p>A hub shares its upstream link among all its downstream devices. Several devices on one hub divide one upstream rate.</p></li>
+      <li class="step"><h3>Host controller and scheduling</h3><p>The controller and the host schedule must keep enough transfers queued to fill the link. Shallow queues leave gaps.</p></li>
+      <li class="step"><h3>Device</h3><p>The device's endpoint buffers, its flash or memory speed, and its firmware set how fast it can accept or supply data.</p></li>
+      <li class="step"><h3>Storage or application</h3><p>For a disk, the media write rate can be lower than the link. Example values only: a disk that writes at 300 MB/s on a link with a 488.6 MB/s effective rate is limited by the disk.</p></li>
+    </ol>
+    <div class="callout warn">
+      <strong>Watch out</strong>
+      The line rate of a Gen 2x2 link is 20 Gb/s, but a single device or a single transfer may not use both lanes. Confirm the negotiated lane count and what the device implements before assuming the aggregate ceiling.
+    </div>
+
+    <h2 id="scheduling">5. Host scheduling effects</h2>
+    <p>The host reserves time for periodic transfers before it serves bulk transfers. Interrupt and isochronous endpoints get their share in each frame or microframe. Bulk transfers use the time that remains. Two consequences follow. First, a busy periodic device can reduce the bulk rate of other devices on the same bus, even when the bus has spare capacity. Second, the bulk rate depends on how much work the host queues ahead, so a single-transfer test can show a lower rate than a queued test on the same link.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 680 230" role="img" aria-labelledby="figcap3">
+        <title id="figcap3">Eight microframes, each with a periodic reservation and bulk transfers filling the rest of the time</title>
+        <rect x="40" y="40" width="70" height="100" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <rect x="40" y="40" width="70" height="26" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <rect x="110" y="40" width="70" height="100" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <rect x="110" y="40" width="70" height="26" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <rect x="180" y="40" width="70" height="100" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <rect x="180" y="40" width="70" height="26" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <rect x="250" y="40" width="70" height="100" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <rect x="250" y="40" width="70" height="26" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <rect x="320" y="40" width="70" height="100" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <rect x="320" y="40" width="70" height="26" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <rect x="390" y="40" width="70" height="100" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <rect x="390" y="40" width="70" height="26" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <rect x="460" y="40" width="70" height="100" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <rect x="460" y="40" width="70" height="26" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <rect x="530" y="40" width="70" height="100" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <rect x="530" y="40" width="70" height="26" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="75" y="160" font-size="12" text-anchor="middle" fill="#0f1b2d">uF 0</text>
+        <text x="145" y="160" font-size="12" text-anchor="middle" fill="#0f1b2d">uF 1</text>
+        <text x="215" y="160" font-size="12" text-anchor="middle" fill="#0f1b2d">uF 2</text>
+        <text x="285" y="160" font-size="12" text-anchor="middle" fill="#0f1b2d">uF 3</text>
+        <text x="355" y="160" font-size="12" text-anchor="middle" fill="#0f1b2d">uF 4</text>
+        <text x="425" y="160" font-size="12" text-anchor="middle" fill="#0f1b2d">uF 5</text>
+        <text x="495" y="160" font-size="12" text-anchor="middle" fill="#0f1b2d">uF 6</text>
+        <text x="565" y="160" font-size="12" text-anchor="middle" fill="#0f1b2d">uF 7</text>
+        <rect x="40" y="180" width="18" height="12" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="66" y="191" font-size="13" fill="#0f1b2d">periodic reservation</text>
+        <rect x="235" y="180" width="18" height="12" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="261" y="191" font-size="13" fill="#0f1b2d">bulk transfers fill the rest</text>
+        <text x="40" y="220" font-size="13" fill="#5b6676">Not to scale. Reservation size is illustrative. uF is microframe, 125 us in High Speed (verify against spec).</text>
+      </svg>
+      <figcaption>Frame timeline. Periodic reservations come first in each microframe, and bulk transfers use the remaining time. Adding periodic load reduces the time left for bulk.</figcaption>
+    </figure>
+    <ul>
+      <li><strong>Queue depth:</strong> Keep enough bulk transfers queued that the host never runs out of work between completions. Measure the idle time on the bus with the analyzer, not only the throughput.</li>
+      <li><strong>Interrupt moderation:</strong> Handling one completion per packet costs host CPU time. Batch completions where the driver allows it.</li>
+      <li><strong>Test method:</strong> A single-threaded test with one transfer at a time hides the queueing and scheduling effects above. Run the test with the production queue depth and with other devices active.</li>
+    </ul>
+
+    <h2 id="key-numbers">6. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Gen 1 payload ceiling</td><td>500 MB/s</td><td>derived: 5 Gb/s x 0.8 / 8</td></tr>
+        <tr><td>Gen 2 payload ceiling</td><td>1.212 GB/s</td><td>derived: 10 Gb/s x 128/132 / 8</td></tr>
+        <tr><td>Gen 2x2 payload ceiling</td><td>2.42 GB/s</td><td>derived: 20 Gb/s x 128/132 / 8</td></tr>
+        <tr><td>USB 2.0 High Speed before overhead</td><td>60 MB/s</td><td>derived: 480 Mb/s / 8</td></tr>
+        <tr><td>Microframe length (High Speed)</td><td>125 us</td><td>verify against spec (USB 2.0 Specification, Revision 2.0)</td></tr>
+        <tr><td>Packet efficiency at P = 1024, O = 24</td><td>97.7%</td><td>derived: 1024 / 1048 (O illustrative)</td></tr>
+        <tr><td>Link exit latency per low-power state</td><td>Not stated here</td><td>verify against spec and device datasheet</td></tr>
+        <tr><td>xHCI revision for scheduling behavior</td><td>Not stated here</td><td>verify against spec</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">7. Common errors</h2>
+    <div class="mistake">
+      <h3>Using the line rate as throughput</h3>
+      <p class="why">A 5 Gb/s link is not a 5 Gb/s data path. Encoding and protocol overhead remove a large share, and a plan built on the line rate misses its target.</p>
+      <div class="fix"><strong>Fix:</strong> Start from the payload ceiling in section 1, then apply the measured efficiency for your packet size.</div>
+    </div>
+    <div class="mistake">
+      <h3>Ignoring per-packet overhead with small packets</h3>
+      <p class="why">At 16 bytes per packet, the example in section 2 reaches 40 percent of the ceiling. A test with small packets then looks like a slow device or a slow link.</p>
+      <div class="fix"><strong>Fix:</strong> Compute efficiency at the packet size the device actually uses, and compare the measured rate with that value.</div>
+    </div>
+    <div class="mistake">
+      <h3>Leaving link exit latency out of the latency budget</h3>
+      <p class="why">A link in a low-power state needs time to exit before it moves a transfer. A budget that assumes an active link misses this, and the miss appears only after idle periods.</p>
+      <div class="fix"><strong>Fix:</strong> Add the exit latency of the state the link can enter, from the specification and the device datasheet, to the worst-case budget.</div>
+    </div>
+    <div class="mistake">
+      <h3>A single-thread test that hides scheduler effects</h3>
+      <p class="why">One transfer at a time measures the link and the device in isolation. Production loads queue transfers and share the schedule, so the production rate is lower or more variable.</p>
+      <div class="fix"><strong>Fix:</strong> Test at the production queue depth, with other devices active on the same hub, and report the spread as well as the average.</div>
+    </div>
+
+    <h2 id="specs">8. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022), transfer and scheduling chapters: verify against spec.</li>
+      <li>USB 2.0 Specification, Revision 2.0, for High Speed signaling, bit stuffing, and microframe timing: verify against spec.</li>
+      <li>xHCI specification for the host scheduling and ring behavior. Revision: verify against spec.</li>
+      <li>The device datasheet for buffer sizes, low-power exit latency, and the achieved rate under test.</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-drivers.html">&larr; Previous: USB Drivers and Software Stack</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-roadmap.html">Next: USB Master Roadmap &rarr;</a></p>
+    </nav>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

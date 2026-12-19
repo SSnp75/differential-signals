@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USB Drivers and Software Stack | Differential Signals</title>
+  <meta name="description" content="USB device stack, class drivers, Mass Storage, HID, UVC, driver binding, and the Windows and Linux USB subsystems, with the documents each one relies on.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <h1>USB Drivers and Software Stack</h1>
+    <p>A USB device works only when several software layers agree. The host controller driver moves packets. The USB core and the hub driver enumerate devices and read their descriptors. A class driver turns the interface into something the operating system uses, such as a disk, a keyboard, or a camera. This page describes that stack, the class drivers for Mass Storage, HID, and UVC, how a driver binds to a device, and the Windows and Linux subsystems. The USB descriptors and class codes come from the USB specifications. The operating system details come from each vendor's documentation, and those revisions change, so check them against the version you ship.</p>
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="serdes.html">&larr; Previous: SerDes Building Blocks</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-performance.html">Next: USB Performance Analysis &rarr;</a></p>
+    </nav>
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#stack">Device stack architecture</a></li>
+        <li><a href="#class-drivers">Class drivers</a></li>
+        <li><a href="#mass-storage">Mass Storage Class</a></li>
+        <li><a href="#hid">HID Class</a></li>
+        <li><a href="#uvc">UVC Class</a></li>
+        <li><a href="#binding">Driver binding</a></li>
+        <li><a href="#windows">Windows USB stack</a></li>
+        <li><a href="#linux">Linux USB subsystem</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="stack">1. Device stack architecture</h2>
+    <p>The host side of USB has layers, and each one hands work to the next. At the bottom, the host controller driver programs the controller (for example an xHCI controller) and moves transfer requests onto the wire. The USB core sits above it. The core owns the device tree, runs enumeration, and keeps the state of each device and interface. Hub drivers manage the ports of each hub. Class and function drivers sit at the top of the USB core and expose devices to the operating system. A user-space program can reach a device through a class driver, or directly through a generic interface.</p>
+    <p>A device has its own stack, which is the mirror image. A device controller moves packets, a device stack handles standard requests and descriptors, and one or more functions expose the interfaces that the host binds to.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 800 290" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Host-side USB stack layers from application down to the host controller</title>
+        <rect x="40" y="20" width="720" height="44" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="400" y="47" font-size="14" text-anchor="middle" fill="#0f1b2d">Application (user program or OS service)</text>
+        <rect x="40" y="80" width="720" height="44" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="400" y="107" font-size="14" text-anchor="middle" fill="#0f1b2d">Class or function driver (Mass Storage, HID, UVC)</text>
+        <rect x="40" y="140" width="720" height="44" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="400" y="167" font-size="14" text-anchor="middle" fill="#0f1b2d">USB core: enumeration, device tree, hub driver, URB or request handling</text>
+        <rect x="40" y="200" width="720" height="44" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="400" y="227" font-size="14" text-anchor="middle" fill="#0f1b2d">Host controller driver (for example xHCI)</text>
+        <rect x="40" y="252" width="720" height="26" rx="6" fill="#f4f6f9" stroke="#5b6676" stroke-width="2"/>
+        <text x="400" y="270" font-size="13" text-anchor="middle" fill="#0f1b2d">Host controller hardware and the USB link</text>
+      </svg>
+      <figcaption>Host-side layers. Each layer passes requests down and completions back up. The class driver never touches the controller registers.</figcaption>
+    </figure>
+
+    <h2 id="class-drivers">2. Class drivers</h2>
+    <p>A class driver handles every device that follows one published class definition. The device declares its class in its descriptors, at the device level or at the interface level. Composite devices use the interface level, so one physical device can present a keyboard interface and a storage interface. The host matches each interface separately, so the class code is read per interface when the device is composite.</p>
+    <ul>
+      <li><strong>Device-level class:</strong> Set in the device descriptor. A value of zero means each interface carries its own class. Check the device descriptor and the interface descriptors together.</li>
+      <li><strong>Interface-level class:</strong> Set in each interface descriptor. Class, subclass, and protocol fields select the driver. The exact field meanings come from the USB 2.0 chapter 9 descriptors and the class specification (verify against spec).</li>
+      <li><strong>Generic parent driver:</strong> On Windows, a generic parent driver takes a composite device and creates one child device per interface. On Linux, the USB core binds each interface on its own.</li>
+    </ul>
+
+    <h2 id="mass-storage">3. Mass Storage Class</h2>
+    <p>The Mass Storage Class moves block data. The common transport is Bulk-Only Transport (BOT). Each SCSI command is wrapped in a command block wrapper (CBW) sent on the bulk-out endpoint. Data moves over the bulk endpoints in the direction the command states. The device ends the command with a command status wrapper (CSW) on the bulk-in endpoint. The CBW and CSW carry a tag, so the host can match each status to its command.</p>
+    <ul>
+      <li><strong>Command flow:</strong> CBW, optional data stage, CSW. A CSW sent before the data stage ends is out of the normal order, so the host treats the command as failed (verify against spec).</li>
+      <li><strong>UASP:</strong> USB Attached SCSI uses separate streams on SuperSpeed for command, status, and data, so commands can overlap. It is a separate protocol document with its own revision (verify against spec).</li>
+      <li><strong>Host stack:</strong> The operating system storage stack sits above the class driver and sees a disk. Errors from the transport appear as disk errors, so a transport fault can look like a disk fault.</li>
+    </ul>
+
+    <h2 id="hid">4. HID Class</h2>
+    <p>The Human Interface Device (HID) class covers keyboards, mice, game controllers, and similar input devices. A HID device sends a report descriptor, which describes the layout and meaning of each input report. The host parses that descriptor and reads reports from an interrupt-in endpoint. The meaning of each field comes from the usage pages and usage IDs in the HID Usage Tables.</p>
+    <ul>
+      <li><strong>Report descriptor:</strong> Defines report IDs, field sizes, and usage IDs. A parser that ignores report IDs reads the wrong bytes when a device sends more than one report type.</li>
+      <li><strong>Boot protocol:</strong> A simplified fixed report format that a BIOS or early boot code can read without a full parser. The subclass and protocol fields select it (verify against spec).</li>
+      <li><strong>Polling:</strong> Reports arrive on the interrupt endpoint at the interval set by the endpoint descriptor. The interval unit differs between full-speed, high-speed, and SuperSpeed endpoints (verify against spec).</li>
+    </ul>
+
+    <h2 id="uvc">5. UVC Class</h2>
+    <p>The USB Video Class (UVC) describes cameras. A UVC device has two interface groups. The control interface holds the camera controls, such as brightness and the unit and terminal topology. The streaming interface carries the video frames. Before streaming starts, the host and device negotiate a format, frame size, and frame rate with a probe and commit exchange on the streaming interface.</p>
+    <ul>
+      <li><strong>Probe and commit:</strong> The host proposes a format with a probe request. The device answers with the values it can deliver. The host then commits to one set. Streaming with an uncommitted format fails.</li>
+      <li><strong>Frame payloads:</strong> Each packet begins with a payload header that carries frame boundaries and status flags. A driver that ignores the header assembles frames wrongly.</li>
+      <li><strong>Transfer type:</strong> Streaming uses isochronous or bulk transfers, depending on the device. The bandwidth of an isochronous stream is reserved, and the alternate setting chosen sets that reservation (verify against spec).</li>
+    </ul>
+
+    <h2 id="binding">6. Driver binding</h2>
+    <p>Binding is the step where the operating system picks a driver for an interface. It runs after enumeration. The host has read the device, configuration, and interface descriptors, and it now compares them with the match rules of each installed driver. The match rules use vendor and product IDs, the class fields, or both. When one driver matches, the stack loads it and calls its probe routine. If the probe fails, the stack tries the next candidate or leaves the interface unbound.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 800 220" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">Binding flow: enumerate, read descriptors, match rules, probe, bound or unbound</title>
+        <rect x="20" y="80" width="140" height="56" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="90" y="104" font-size="14" text-anchor="middle" fill="#0f1b2d">Enumerate</text>
+        <text x="90" y="122" font-size="12" text-anchor="middle" fill="#5b6676">address and reset</text>
+        <rect x="200" y="80" width="150" height="56" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="275" y="104" font-size="14" text-anchor="middle" fill="#0f1b2d">Read descriptors</text>
+        <text x="275" y="122" font-size="12" text-anchor="middle" fill="#5b6676">device, config, interface</text>
+        <rect x="390" y="80" width="150" height="56" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="465" y="104" font-size="14" text-anchor="middle" fill="#0f1b2d">Match rules</text>
+        <text x="465" y="122" font-size="12" text-anchor="middle" fill="#5b6676">VID, PID, class</text>
+        <rect x="580" y="80" width="200" height="56" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="680" y="104" font-size="14" text-anchor="middle" fill="#0f1b2d">Driver probe</text>
+        <text x="680" y="122" font-size="12" text-anchor="middle" fill="#5b6676">bound or unbound</text>
+        <line x1="160" y1="108" x2="198" y2="108" stroke="#0b5cad" stroke-width="2"/>
+        <line x1="350" y1="108" x2="388" y2="108" stroke="#0b5cad" stroke-width="2"/>
+        <line x1="540" y1="108" x2="578" y2="108" stroke="#0b5cad" stroke-width="2"/>
+        <rect x="390" y="166" width="150" height="36" rx="6" fill="#f4f6f9" stroke="#5b6676" stroke-width="2"/>
+        <text x="465" y="189" font-size="13" text-anchor="middle" fill="#0f1b2d">No match: unbound</text>
+        <line x1="465" y1="136" x2="465" y2="164" stroke="#5b6676" stroke-width="2"/>
+        <text x="20" y="212" font-size="13" fill="#5b6676">Simplified. Real stacks also check compatible IDs and the order of candidate drivers.</text>
+      </svg>
+      <figcaption>Binding flow. A driver is bound only when its match rules match the descriptors and its probe succeeds.</figcaption>
+    </figure>
+    <ul>
+      <li><strong>Vendor and product match:</strong> Matches one model. It is the most specific rule and the easiest to break when a vendor changes the product ID.</li>
+      <li><strong>Class match:</strong> Matches any device of a class. It is more general, and it can bind the wrong driver to a device that reuses a class code.</li>
+      <li><strong>Windows:</strong> Hardware IDs and compatible IDs in an INF file drive the match. The device instance ID is built from the same identifiers (verify against spec for the format).</li>
+      <li><strong>Linux:</strong> Each driver declares an ID table, and the module alias exposed to user space carries the same table. The kernel matches against it (verify against the kernel version in use).</li>
+    </ul>
+
+    <h2 id="windows">7. Windows USB stack</h2>
+    <p>The Windows USB stack has a host controller driver for each controller type, a hub driver, and a generic parent driver for composite devices. A driver for a device that has no vendor driver can use the in-box WinUSB function driver, which exposes the device to applications. Windows drivers for USB are built on the Windows Driver Framework (WDF), with a USB-specific framework module that handles requests and pipes.</p>
+    <ul>
+      <li><strong>Component names:</strong> Check the driver file and service names against the Windows release you target. Names differ between releases (verify against spec).</li>
+      <li><strong>Documentation:</strong> The Microsoft Learn USB driver documentation and the Windows Driver Kit reference cover the stack, the WDF USB API, and the INF rules. The revisions change with each release (verify against current docs).</li>
+      <li><strong>Diagnostics:</strong> The device manager and the USB event tracing output show enumeration failures and descriptor errors. Read them before changing a driver.</li>
+    </ul>
+
+    <h2 id="linux">8. Linux USB subsystem</h2>
+    <p>The Linux USB subsystem lives in the kernel USB tree. The core, the hub driver, and the host controller drivers (such as the xHCI driver) form the base. Class drivers such as the Mass Storage transport, the HID driver, and the UVC driver sit above. A driver registers a structure with an ID table and supplies probe and disconnect routines. Transfers are submitted as USB request blocks (URBs), each with a completion callback.</p>
+    <ul>
+      <li><strong>Driver structure:</strong> A driver structure holds the name, the ID table, and the probe and disconnect callbacks. The registration call hooks it into the core.</li>
+      <li><strong>Transfers:</strong> A driver fills a URB with the endpoint, buffer, and interval, submits it, and handles completion. Buffer ownership and DMA rules matter, so follow the kernel documentation for the DMA helpers.</li>
+      <li><strong>User space:</strong> The usbfs and related interfaces let a program talk to a device without a kernel driver. Use them for diagnostics, not for production paths that need ordering or timing guarantees.</li>
+      <li><strong>Documentation:</strong> The kernel tree documentation under the USB driver API section covers these interfaces. Check the file names and the functions against the kernel version you target (verify against spec).</li>
+    </ul>
+
+    <h2 id="key-numbers">9. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Class code for HID</td><td>0x03</td><td>verify against spec (USB class code list and HID class specification)</td></tr>
+        <tr><td>Class code for Mass Storage</td><td>0x08</td><td>verify against spec (USB class code list and Mass Storage Class specification)</td></tr>
+        <tr><td>Class code for Video</td><td>0x0E</td><td>verify against spec (USB class code list and UVC specification)</td></tr>
+        <tr><td>HID Usage Tables</td><td>Version 1.7</td><td>HID Usage Tables 1.7 (usb.org)</td></tr>
+        <tr><td>Mass Storage transports</td><td>Bulk-Only Transport and UASP</td><td>verify against spec (Mass Storage Class and UASP revisions)</td></tr>
+        <tr><td>UVC version</td><td>Not stated here</td><td>verify against spec (UVC revision)</td></tr>
+        <tr><td>Command block wrapper and command status wrapper</td><td>Tagged, one per command</td><td>verify against spec (Mass Storage Class, Bulk-Only Transport)</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">10. Common errors</h2>
+    <div class="mistake">
+      <h3>Matching on the wrong interface class</h3>
+      <p class="why">A composite device reports its device-level class as zero. A rule that matches the device class never fires, so the interface stays unbound, or a rule written for one interface binds to another.</p>
+      <div class="fix"><strong>Fix:</strong> Match on the interface class, subclass, and protocol, and check the descriptor dump for each interface before writing the rule.</div>
+    </div>
+    <div class="mistake">
+      <h3>Binding on vendor and product ID alone</h3>
+      <p class="why">A product revision can change the interface layout while keeping the same IDs. A driver bound on IDs only then probes an interface it does not understand.</p>
+      <div class="fix"><strong>Fix:</strong> Confirm the interface class and the expected endpoints in probe, and reject the interface cleanly when they differ.</div>
+    </div>
+    <div class="mistake">
+      <h3>Sizing isochronous buffers below the packet rate</h3>
+      <p class="why">An isochronous stream delivers a fixed number of bytes in each service interval. A buffer smaller than one interval's data drops frames, and the error looks like a camera fault.</p>
+      <div class="fix"><strong>Fix:</strong> Compute the buffer from the endpoint's maximum packet size, the packets per service interval, and the number of buffers in flight, and check the result against the negotiated frame size.</div>
+    </div>
+    <div class="mistake">
+      <h3>Leaving the streaming alternate setting unselected</h3>
+      <p class="why">The default alternate setting of a streaming interface often reserves no bandwidth. Streaming on that setting either fails or returns no data, and the probe looks successful.</p>
+      <div class="fix"><strong>Fix:</strong> Select the alternate setting that carries the endpoint with the required bandwidth before starting the transfer, and verify the selection with a descriptor read.</div>
+    </div>
+
+    <h2 id="specs">11. Specifications cited</h2>
+    <ul>
+      <li>USB 2.0 Specification, Revision 2.0, chapter 9 (device framework and descriptors): verify against spec for the chapter number.</li>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022), descriptor and transfer chapters: verify against spec.</li>
+      <li>USB device class specifications for Mass Storage (Bulk-Only Transport), HID, and Video (UVC). Revisions: verify against spec.</li>
+      <li>USB Attached SCSI (UASP) specification. Revision: verify against spec.</li>
+      <li>HID Usage Tables 1.7 (usb.org).</li>
+      <li>Microsoft Learn USB driver documentation and the Windows Driver Kit reference for WDF USB. Revision: verify against current docs.</li>
+      <li>Linux kernel USB driver API documentation in the kernel source tree. Kernel version: verify against the version you target.</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="serdes.html">&larr; Previous: SerDes Building Blocks</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-performance.html">Next: USB Performance Analysis &rarr;</a></p>
+    </nav>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the USB-IF specifications and your equipment manual.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SerDes Building Blocks | Differential Signals</title>
+  <meta name="description" content="SerDes circuit blocks inside a USB 3.x PHY: PLL, CDR, CTLE, DFE, FIR transmitter, and reference clock, with the tradeoffs and common design errors.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Differential Signals</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="fundamentals.html">Fundamentals</a>
+      <a href="measurement.html">Measurement</a>
+      <a href="usb3.html">USB 3</a>
+      <a href="mistakes.html">Common Mistakes</a>
+      <a href="best-practices.html">Best Practice</a>
+      <a href="reference.html">Reference</a>
+      <a href="usb-roadmap.html">Roadmap</a>
+      <details class="nav-group">
+        <summary>Deep Dive</summary>
+        <ul class="nav-group-list">
+          <li><a href="usb3-architecture.html">USB 3.x Architecture</a></li>
+          <li><a href="usb3-phy.html">USB 3.x Physical Layer (PHY)</a></li>
+          <li><a href="usb3-pipe.html">PIPE Interface</a></li>
+          <li><a href="usb3-encoding.html">Encoding and Symbol Framing</a></li>
+          <li><a href="usb3-lfps.html">LFPS Signaling</a></li>
+          <li><a href="usb3-ordered-sets.html">Ordered Sets and Training</a></li>
+          <li><a href="usb3-ltssm.html">LTSSM: Link Training State Machine</a></li>
+          <li><a href="usb3-link-layer.html">Link Layer</a></li>
+          <li><a href="usb3-protocol.html">Protocol Layer Packets</a></li>
+          <li><a href="usb-device-framework.html">Device Framework and Enumeration</a></li>
+          <li><a href="usb-transfers.html">USB Transfers</a></li>
+          <li><a href="usb-power.html">Power States and Link Power Management</a></li>
+          <li><a href="xhci.html">xHCI Controller</a></li>
+          <li><a href="usb-typec-integration.html">Type-C Integration</a></li>
+          <li><a href="usb-usb4-tbt.html">USB4 and Thunderbolt Tunneling</a></li>
+          <li><a href="usb-pd.html">USB Power Delivery</a></li>
+          <li><a href="usb-compliance.html">Compliance and Validation</a></li>
+          <li><a href="usb-debug.html">USB Debugging</a></li>
+          <li><a href="usb-silicon-validation.html">Silicon Validation</a></li>
+          <li><a href="serdes.html">SerDes Building Blocks</a></li>
+          <li><a href="usb-drivers.html">USB Drivers and Software Stack</a></li>
+          <li><a href="usb-performance.html">USB Performance Analysis</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <h1>SerDes Building Blocks</h1>
+    <p>A USB 3.x PHY is a serializer/deserializer (SerDes). It sends a parallel word as a fast serial stream, then recovers the clock and the bits at the far end after the channel has distorted them. This page covers the blocks that do that work: the PLL, the CDR, the CTLE, the DFE, the FIR transmitter, and the reference clock. The USB 3.2 specification sets the electrical limits at the connector. It does not define these circuit blocks, so the design content here is general SerDes practice. Check the block choices and settings against your PHY datasheet.</p>
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-silicon-validation.html">&larr; Previous: Silicon Validation</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-drivers.html">Next: USB Drivers and Software Stack &rarr;</a></p>
+    </nav>
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#overview">Transceiver block overview</a></li>
+        <li><a href="#pll">PLL architecture</a></li>
+        <li><a href="#cdr">CDR architecture</a></li>
+        <li><a href="#ctle">CTLE</a></li>
+        <li><a href="#dfe">DFE</a></li>
+        <li><a href="#fir">FIR transmitter</a></li>
+        <li><a href="#refclk">Reference clock architecture</a></li>
+        <li><a href="#key-numbers">Key numbers</a></li>
+        <li><a href="#common-errors">Common errors</a></li>
+        <li><a href="#specs">Specifications cited</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="overview">1. Transceiver block overview</h2>
+    <p>The transmit path turns parallel data into a serial stream. The FIR filter shapes the output waveform, and the driver puts it on the pair. The receive path has to undo the channel. The CTLE restores high-frequency content, the sampler and CDR decide each bit at the right instant, and the DFE removes the echo of bits that have already been decided. A clock path runs beside the data path: a reference clock feeds a PLL, which generates the clock for the serializer and the deserializer.</p>
+    <figure class="figure">
+      <svg viewBox="0 0 800 260" role="img" aria-labelledby="figcap1">
+        <title id="figcap1">Transmit and receive equalizer chain with CTLE and DFE</title>
+        <defs>
+          <marker id="arr1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0b5cad"/></marker>
+        </defs>
+        <rect x="20" y="50" width="120" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="80" y="76" font-size="14" text-anchor="middle" fill="#0f1b2d">FIR</text>
+        <text x="80" y="96" font-size="14" text-anchor="middle" fill="#0f1b2d">transmitter</text>
+        <rect x="180" y="50" width="90" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="225" y="86" font-size="14" text-anchor="middle" fill="#0f1b2d">Driver</text>
+        <rect x="310" y="50" width="130" height="60" rx="8" fill="#f4f6f9" stroke="#5b6676" stroke-width="2"/>
+        <text x="375" y="76" font-size="14" text-anchor="middle" fill="#0f1b2d">Channel</text>
+        <text x="375" y="96" font-size="12" text-anchor="middle" fill="#5b6676">cable, connectors, board</text>
+        <rect x="480" y="50" width="100" height="60" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="530" y="76" font-size="14" text-anchor="middle" fill="#0f1b2d">CTLE</text>
+        <text x="530" y="96" font-size="12" text-anchor="middle" fill="#5b6676">analog boost</text>
+        <circle cx="605" cy="80" r="12" fill="#ffffff" stroke="#0f1b2d" stroke-width="2"/>
+        <text x="605" y="85" font-size="14" text-anchor="middle" fill="#0f1b2d">&#931;</text>
+        <rect x="630" y="50" width="150" height="60" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="705" y="76" font-size="14" text-anchor="middle" fill="#0f1b2d">Sampler and CDR</text>
+        <text x="705" y="96" font-size="12" text-anchor="middle" fill="#5b6676">data out</text>
+        <rect x="630" y="170" width="150" height="60" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="705" y="196" font-size="14" text-anchor="middle" fill="#0f1b2d">DFE</text>
+        <text x="705" y="216" font-size="12" text-anchor="middle" fill="#5b6676">past-bit feedback</text>
+        <line x1="140" y1="80" x2="178" y2="80" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr1)"/>
+        <line x1="270" y1="80" x2="308" y2="80" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr1)"/>
+        <line x1="440" y1="80" x2="478" y2="80" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr1)"/>
+        <line x1="580" y1="80" x2="592" y2="80" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr1)"/>
+        <line x1="617" y1="80" x2="628" y2="80" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr1)"/>
+        <line x1="705" y1="110" x2="705" y2="168" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr1)"/>
+        <polyline points="630,200 605,200 605,92" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr1)"/>
+        <text x="20" y="250" font-size="13" fill="#5b6676">CTLE boosts high frequency before the sampler. The DFE subtracts post-cursor ISI from past decisions at the summing node.</text>
+      </svg>
+      <figcaption>CTLE and DFE equalizer block diagram. The CTLE is analog and acts on the continuous waveform. The DFE is digital feedback from decided bits. Block order and placement vary by design.</figcaption>
+    </figure>
+
+    <h2 id="pll">2. PLL architecture</h2>
+    <p>A phase-locked loop (PLL) makes a high-frequency output track a lower-frequency reference. The phase-frequency detector (PFD) compares the reference with the feedback clock and drives a charge pump. The loop filter turns the pump current into a control voltage. The voltage tunes the voltage-controlled oscillator (VCO). A divider in the feedback path sets the ratio. In the ideal case, the output frequency is the reference frequency times the feedback divider ratio, divided by any reference divider.</p>
+    <ul>
+      <li><strong>Loop bandwidth:</strong> The PLL passes reference phase noise inside its bandwidth and suppresses VCO noise inside it. Outside the bandwidth the roles reverse. The bandwidth is a design choice, so the datasheet value controls.</li>
+      <li><strong>Divider ratio:</strong> A fractional or integer divider sets the output rate from the reference. A rate change for a different USB generation usually changes the divider, not the reference oscillator.</li>
+      <li><strong>Jitter:</strong> Output jitter is the integral of the output phase noise over the band of interest. Reference jitter inside the loop bandwidth appears at the output.</li>
+    </ul>
+    <figure class="figure">
+      <svg viewBox="0 0 800 210" role="img" aria-labelledby="figcap2">
+        <title id="figcap2">PLL loop: reference, phase-frequency detector, loop filter, VCO, output, and feedback divider</title>
+        <defs>
+          <marker id="arr2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0b5cad"/></marker>
+        </defs>
+        <rect x="10" y="50" width="120" height="50" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="70" y="80" font-size="14" text-anchor="middle" fill="#0f1b2d">Reference</text>
+        <rect x="165" y="50" width="130" height="50" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="230" y="72" font-size="14" text-anchor="middle" fill="#0f1b2d">PFD and</text>
+        <text x="230" y="90" font-size="14" text-anchor="middle" fill="#0f1b2d">charge pump</text>
+        <rect x="330" y="50" width="110" height="50" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="385" y="80" font-size="14" text-anchor="middle" fill="#0f1b2d">Loop filter</text>
+        <rect x="475" y="50" width="100" height="50" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="525" y="80" font-size="14" text-anchor="middle" fill="#0f1b2d">VCO</text>
+        <rect x="610" y="50" width="170" height="50" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="695" y="80" font-size="14" text-anchor="middle" fill="#0f1b2d">Output clock</text>
+        <rect x="475" y="135" width="100" height="45" rx="8" fill="#f4f6f9" stroke="#5b6676" stroke-width="2"/>
+        <text x="525" y="163" font-size="14" text-anchor="middle" fill="#0f1b2d">Divider N</text>
+        <line x1="130" y1="75" x2="163" y2="75" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr2)"/>
+        <line x1="295" y1="75" x2="328" y2="75" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr2)"/>
+        <line x1="440" y1="75" x2="473" y2="75" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr2)"/>
+        <line x1="575" y1="75" x2="608" y2="75" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr2)"/>
+        <line x1="525" y1="100" x2="525" y2="133" stroke="#5b6676" stroke-width="2" marker-end="url(#arr2)"/>
+        <polyline points="475,158 230,158 230,102" fill="none" stroke="#5b6676" stroke-width="2" marker-end="url(#arr2)"/>
+        <text x="350" y="150" font-size="13" text-anchor="middle" fill="#5b6676">feedback clock</text>
+        <text x="20" y="200" font-size="13" fill="#5b6676">Block diagram only. Loop bandwidth, divider values, and charge pump settings are design-specific.</text>
+      </svg>
+      <figcaption>PLL loop. The PFD compares the reference with the divided VCO output. The loop filter and VCO close the loop, and the feedback divider sets the ratio.</figcaption>
+    </figure>
+
+    <h2 id="cdr">3. CDR architecture</h2>
+    <p>A clock and data recovery (CDR) circuit has no separate clock in the data path. It finds the clock from the transitions in the received bits. A bang-bang (Alexander-type) phase detector samples each data transition with an extra edge sample. The result says whether the sampling clock is early or late. A loop filter and a phase adjustment (a phase interpolator or a VCO) move the sampling point toward the center of the eye.</p>
+    <ul>
+      <li><strong>Transition density:</strong> The CDR needs transitions to track. The line code and the scrambler keep the transition density high. A long run of identical bits removes the timing information, so a CDR can drift during it.</li>
+      <li><strong>Tracking bandwidth:</strong> The CDR must follow the spread-spectrum clock modulation of the transmitter. If the loop cannot follow it, the modulation shows up at the receiver as data jitter. The modulation depth and frequency are in the specification (verify against spec).</li>
+      <li><strong>Lock time:</strong> The CDR needs time to lock after a rate change or a training step. The lock time is part of the link training budget and comes from the datasheet (verify against spec).</li>
+    </ul>
+    <figure class="figure">
+      <svg viewBox="0 0 800 200" role="img" aria-labelledby="figcap3">
+        <title id="figcap3">CDR loop: data in, bang-bang phase detector, loop filter, phase adjustment, recovered clock feedback</title>
+        <defs>
+          <marker id="arr3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0b5cad"/></marker>
+        </defs>
+        <rect x="10" y="50" width="120" height="50" rx="8" fill="#f4f6f9" stroke="#5b6676" stroke-width="2"/>
+        <text x="70" y="80" font-size="14" text-anchor="middle" fill="#0f1b2d">Data in</text>
+        <rect x="165" y="50" width="150" height="50" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="240" y="72" font-size="14" text-anchor="middle" fill="#0f1b2d">Bang-bang phase</text>
+        <text x="240" y="90" font-size="14" text-anchor="middle" fill="#0f1b2d">detector</text>
+        <rect x="350" y="50" width="110" height="50" rx="8" fill="#fdf4e7" stroke="#b45309" stroke-width="2"/>
+        <text x="405" y="80" font-size="14" text-anchor="middle" fill="#0f1b2d">Loop filter</text>
+        <rect x="495" y="50" width="130" height="50" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="560" y="72" font-size="14" text-anchor="middle" fill="#0f1b2d">Phase adjust</text>
+        <text x="560" y="90" font-size="12" text-anchor="middle" fill="#5b6676">interpolator or VCO</text>
+        <rect x="660" y="50" width="130" height="50" rx="8" fill="#eef5fc" stroke="#0b5cad" stroke-width="2"/>
+        <text x="725" y="80" font-size="14" text-anchor="middle" fill="#0f1b2d">Recovered clk</text>
+        <line x1="130" y1="75" x2="163" y2="75" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr3)"/>
+        <line x1="315" y1="75" x2="348" y2="75" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr3)"/>
+        <line x1="460" y1="75" x2="493" y2="75" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr3)"/>
+        <line x1="625" y1="75" x2="658" y2="75" stroke="#0b5cad" stroke-width="2" marker-end="url(#arr3)"/>
+        <polyline points="725,100 725,150 240,150 240,102" fill="none" stroke="#5b6676" stroke-width="2" marker-end="url(#arr3)"/>
+        <text x="480" y="142" font-size="13" text-anchor="middle" fill="#5b6676">clock samples the data</text>
+        <text x="20" y="185" font-size="13" fill="#5b6676">Block diagram only. Loop gain, bandwidth, and phase step size are design-specific.</text>
+      </svg>
+      <figcaption>CDR loop. The recovered clock samples the incoming data, and the phase detector output steers the sampling point toward the middle of the eye.</figcaption>
+    </figure>
+
+    <h2 id="ctle">4. CTLE</h2>
+    <p>A continuous-time linear equalizer (CTLE) is an analog filter ahead of the sampler. A lossy channel attenuates high frequencies more than low frequencies. The CTLE reverses part of that by giving high frequencies more gain. Its response has three parameters: the low-frequency (DC) gain, the frequency where the boost starts, and the peaking amount.</p>
+    <ul>
+      <li><strong>Shape:</strong> A common form is a DC gain times a zero-and-pole pair, with the pole above the zero. Above the zero the gain rises toward the peak. Exact forms and the number of stages are design-specific.</li>
+      <li><strong>Setting:</strong> Choose the setting from the measured eye opening on the worst channel, not from a fixed number. A setting that opens the eye on a short cable can close it on a long one.</li>
+      <li><strong>Side effects:</strong> The CTLE also boosts noise and crosstalk in the same band. Over-peaking leaves ringing, and the eye gets an overshoot that looks like good margin on a scope but costs noise margin at the sampler.</li>
+    </ul>
+
+    <h2 id="dfe">5. DFE</h2>
+    <p>A decision feedback equalizer (DFE) cancels the intersymbol interference (ISI) left after the CTLE. The sampler decides each bit. The DFE then subtracts a weighted sum of the last few decided bits from the next input sample. Each weight is a DFE tap. The first tap cancels the post-cursor, which is the tail of the previous bit that lands in the next bit period. Later taps remove smaller tails.</p>
+    <ul>
+      <li><strong>No noise enhancement:</strong> The DFE works on decided bits, not on the noisy analog input, so it does not boost noise the way a linear equalizer does.</li>
+      <li><strong>Error propagation:</strong> A wrong decision feeds a wrong correction into the next decisions. One error can produce a burst of errors until the feedback clears. Measure burst length, not only the total error count.</li>
+      <li><strong>Timing:</strong> The first-tap feedback loop must settle within one bit period. A slow feedback path limits the usable data rate, so the first tap is the timing-critical part of the DFE.</li>
+    </ul>
+
+    <h2 id="fir">6. FIR transmitter</h2>
+    <p>A finite impulse response (FIR) transmitter is a feed-forward equalizer. It sends a weighted sum of the current bit and its neighbors. The weights are the pre-cursor (one bit earlier), main cursor (current bit), and post-cursor (one bit later), and some designs add more taps. Adding a negative post-cursor weight makes transitions stronger than repeated bits. This is de-emphasis, and it offsets the channel loss before the receiver sees the signal.</p>
+    <ul>
+      <li><strong>Normalization:</strong> Designs normally cap the sum of the magnitudes of all taps, so the peak output stays inside the transmitter swing limit. The exact cap and sign convention are design-specific (verify against spec).</li>
+      <li><strong>De-emphasis:</strong> The de-emphasis level is the ratio of the low-frequency swing to the Nyquist-frequency swing, expressed in dB. Compute it from the actual tap values in the datasheet, not from a nominal figure.</li>
+      <li><strong>Presets:</strong> Training picks a preset tap set from a fixed list. The preset list and the tap values per preset are given in the specification and the PHY documentation (verify against spec).</li>
+    </ul>
+
+    <h2 id="refclk">7. Reference clock architecture</h2>
+    <p>The reference clock is the frequency and jitter source for the PLLs. Its frequency, its type (crystal or external oscillator), and its distribution set the floor for the jitter of every clock derived from it. A clean PLL cannot remove jitter that the reference brings into the loop bandwidth.</p>
+    <ul>
+      <li><strong>Source:</strong> A crystal oscillator circuit or an external clock generator drives the PHY. Choose the type from the datasheet, and check the load and the startup behavior.</li>
+      <li><strong>Frequency:</strong> PHYs that follow PCIe-style clocking often use a 100 MHz reference. Confirm the frequency for your PHY and rate, because a USB PHY may use another value (verify against spec).</li>
+      <li><strong>Jitter budget:</strong> Include reference phase noise in the total jitter budget. Measure it with the reference running and the PHY in its normal mode, because a PLL can hide or amplify the noise.</li>
+      <li><strong>Routing:</strong> Keep the reference trace short, match the differential pair when the reference is differential, and keep it away from switching power and high-speed data.</li>
+    </ul>
+
+    <h2 id="key-numbers">8. Key numbers</h2>
+    <table>
+      <thead>
+        <tr><th>Quantity</th><th>Value</th><th>Basis</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Unit interval at 5 Gb/s</td><td>200 ps</td><td>derived: 1 / 5 Gb/s</td></tr>
+        <tr><td>Unit interval at 10 Gb/s</td><td>100 ps</td><td>derived: 1 / 10 Gb/s</td></tr>
+        <tr><td>Nyquist frequency at 5 Gb/s (NRZ)</td><td>2.5 GHz</td><td>derived: half the bit rate</td></tr>
+        <tr><td>Nyquist frequency at 10 Gb/s (NRZ)</td><td>5 GHz</td><td>derived: half the bit rate</td></tr>
+        <tr><td>Reference clock frequency</td><td>100 MHz (typical PCIe-style value)</td><td>verify against spec and PHY datasheet</td></tr>
+        <tr><td>FIR tap count</td><td>Implementation specific</td><td>PHY datasheet</td></tr>
+        <tr><td>CDR loop bandwidth</td><td>Design specific</td><td>verify against spec and PHY datasheet</td></tr>
+        <tr><td>Spread-spectrum modulation depth and frequency</td><td>Not stated here</td><td>verify against spec</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="common-errors">9. Common errors</h2>
+    <div class="mistake">
+      <h3>Setting the CTLE to the maximum boost</h3>
+      <p class="why">The eye looks open on one channel, so the boost is set high. The same setting amplifies crosstalk and reflections on a longer or dirtier channel, and the eye closes there.</p>
+      <div class="fix"><strong>Fix:</strong> Sweep the CTLE on the worst-case channel, and pick the setting with the best eye margin and error count across the sweep.</div>
+    </div>
+    <div class="mistake">
+      <h3>Judging the DFE by total error count</h3>
+      <p class="why">Error propagation turns one bad decision into a burst. A total count can look small while each burst breaks a frame.</p>
+      <div class="fix"><strong>Fix:</strong> Record the burst length and the gap between bursts, and run the test with the DFE on and off to see which errors come from the feedback.</div>
+    </div>
+    <div class="mistake">
+      <h3>Leaving the reference clock out of the jitter budget</h3>
+      <p class="why">Reference jitter inside the PLL bandwidth reaches the serializer clock. A budget that starts at the PLL output misses that part and passes on paper but fails on the bench.</p>
+      <div class="fix"><strong>Fix:</strong> Add the reference phase noise to the budget, and measure the PLL output with the actual reference source.</div>
+    </div>
+    <div class="mistake">
+      <h3>A CDR that tracks poorly under spread-spectrum clocking</h3>
+      <p class="why">If the CDR loop cannot follow the transmitter's modulation, the modulation appears as data jitter. A CDR set too narrow also reacts slowly to real timing changes.</p>
+      <div class="fix"><strong>Fix:</strong> Check the CDR tracking against the modulation profile with SSC on and off, and compare the jitter result with the specification limit.</div>
+    </div>
+
+    <h2 id="specs">10. Specifications cited</h2>
+    <ul>
+      <li>USB 3.2 Specification, Revision 1.1 (June 2022). Transmitter and receiver electrical chapters (verify against spec). This sets the connector-level limits. It does not define the PLL, CDR, CTLE, DFE, or FIR circuits.</li>
+      <li>PIPE Specification (PCI-SIG). Revision and the PHY interface chapter: verify against spec. Use this for the interface between the PHY and the controller, not for the internal circuit blocks.</li>
+      <li>The PHY datasheet and the design documentation for your device. These give the actual tap counts, loop bandwidths, reference frequency, and presets.</li>
+    </ul>
+
+    <nav class="page-nav" aria-label="Page navigation">
+      <p><a href="usb-silicon-validation.html">&larr; Previous: Silicon Validation</a> | <a href="usb-roadmap.html">Roadmap</a> | <a href="usb-drivers.html">Next: USB Drivers and Software Stack &rarr;</a></p>
+    </nav>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Differential Signals reference guide. Information is general engineering guidance. Verify critical designs against the relevant standard and your component datasheet.</p>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>
